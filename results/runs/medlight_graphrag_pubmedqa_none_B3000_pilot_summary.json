@@ -1,0 +1,143 @@
+{
+  "run_tag": "medlight_graphrag_pubmedqa_none_B3000_pilot",
+  "model": "Qwen/Qwen3-32B-AWQ",
+  "system": "medlight_graphrag",
+  "dataset": "pubmedqa",
+  "ablation": "none",
+  "token_budget": 3000,
+  "indexing_telemetry": {
+    "prompt_tokens": 192595,
+    "completion_tokens": 209766,
+    "total_tokens": 402361,
+    "cached_tokens": 0,
+    "llm_calls": 255,
+    "embedding_calls": 137,
+    "reranker_calls": 0,
+    "latency_ms": 3789173.1416946277
+  },
+  "query_metrics": {
+    "n_samples": 200,
+    "accuracy": 0.21,
+    "mean_citation_precision": 0.2575,
+    "mean_prompt_tokens": 4063.05,
+    "mean_completion_tokens": 165.28,
+    "mean_total_tokens": 4228.33,
+    "mean_llm_calls": 2.0,
+    "mean_latency_ms": 4537.82,
+    "p95_latency_ms": 5973.86,
+    "accuracy_per_1k_tokens": 0.0497
+  },
+  "full_telemetry_summary": {
+    "run_name": "medlight_graphrag_pubmedqa_none_B3000_pilot",
+    "totals": {
+      "prompt_tokens": 1005206,
+      "completion_tokens": 242821,
+      "total_tokens": 1248027,
+      "cached_tokens": 0,
+      "llm_calls": 655,
+      "embedding_calls": 337,
+      "reranker_calls": 200,
+      "umls_api_calls": 32,
+      "umls_cache_hits": 39,
+      "total_latency_ms": 4687940.65
+    },
+    "by_phase": {
+      "indexing_embed": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 135,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 10946.17110863328
+      },
+      "indexing_extract": {
+        "prompt_tokens": 174725,
+        "completion_tokens": 208593,
+        "total_tokens": 383318,
+        "cached_tokens": 0,
+        "llm_calls": 205,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 3714440.7093906775
+      },
+      "indexing_link": {
+        "prompt_tokens": 17870,
+        "completion_tokens": 1173,
+        "total_tokens": 19043,
+        "cached_tokens": 0,
+        "llm_calls": 50,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 32,
+        "umls_cache_hits": 39,
+        "latency_ms": 63673.11922926456
+      },
+      "chunking": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 2,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 113.14196605235338
+      },
+      "query_keywords": {
+        "prompt_tokens": 60414,
+        "completion_tokens": 16467,
+        "total_tokens": 76881,
+        "cached_tokens": 0,
+        "llm_calls": 200,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 293503.51978838444
+      },
+      "query_embed": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 200,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 8862.258408218622
+      },
+      "query_rerank": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 0,
+        "reranker_calls": 200,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 36216.026686131954
+      },
+      "query_synthesis": {
+        "prompt_tokens": 752197,
+        "completion_tokens": 16588,
+        "total_tokens": 768785,
+        "cached_tokens": 0,
+        "llm_calls": 200,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 560185.6986330822
+      }
+    }
+  }
+}

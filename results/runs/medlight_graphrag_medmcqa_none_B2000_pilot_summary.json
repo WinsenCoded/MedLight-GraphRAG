@@ -1,0 +1,119 @@
+{
+  "run_tag": "medlight_graphrag_medmcqa_none_B2000_pilot",
+  "model": "Qwen/Qwen3-32B-AWQ",
+  "system": "medlight_graphrag",
+  "dataset": "medmcqa",
+  "ablation": "none",
+  "token_budget": 2000,
+  "indexing_telemetry": {
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0,
+    "cached_tokens": 0,
+    "llm_calls": 0,
+    "embedding_calls": 1,
+    "reranker_calls": 0,
+    "latency_ms": 377.86590214818716
+  },
+  "query_metrics": {
+    "n_samples": 200,
+    "accuracy": 0.595,
+    "mean_citation_precision": 0.7958,
+    "mean_prompt_tokens": 2603.31,
+    "mean_completion_tokens": 335.79,
+    "mean_total_tokens": 2939.1,
+    "mean_llm_calls": 2.0,
+    "mean_latency_ms": 12586.46,
+    "p95_latency_ms": 17547.08,
+    "accuracy_per_1k_tokens": 0.2024
+  },
+  "full_telemetry_summary": {
+    "run_name": "medlight_graphrag_medmcqa_none_B2000_pilot",
+    "totals": {
+      "prompt_tokens": 520662,
+      "completion_tokens": 67158,
+      "total_tokens": 587820,
+      "cached_tokens": 0,
+      "llm_calls": 400,
+      "embedding_calls": 392,
+      "reranker_calls": 200,
+      "umls_api_calls": 519,
+      "umls_cache_hits": 51,
+      "total_latency_ms": 2326098.32
+    },
+    "by_phase": {
+      "indexing_embed": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 1,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 377.86590214818716
+      },
+      "query_keywords": {
+        "prompt_tokens": 66681,
+        "completion_tokens": 16377,
+        "total_tokens": 83058,
+        "cached_tokens": 0,
+        "llm_calls": 200,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 294741.8891536072
+      },
+      "query_embed": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 391,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 15911.285270936787
+      },
+      "indexing_link": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 519,
+        "umls_cache_hits": 51,
+        "latency_ms": 938990.9720541909
+      },
+      "query_rerank": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 0,
+        "reranker_calls": 200,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 10216.117081232369
+      },
+      "query_synthesis": {
+        "prompt_tokens": 453981,
+        "completion_tokens": 50781,
+        "total_tokens": 504762,
+        "cached_tokens": 0,
+        "llm_calls": 200,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 1065860.1865833625
+      }
+    }
+  }
+}

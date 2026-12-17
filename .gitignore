@@ -28,7 +28,7 @@ data/cache/
 *.db
 *.faiss
 hf_cache/
-results/runs/
+results/runs/*_telemetry.jsonl
 
 # LaTeX build artifacts
 paper/*.aux

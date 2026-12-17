@@ -1,0 +1,143 @@
+{
+  "run_tag": "medlight_graphrag_pubmedqa_none_B1800_pilot",
+  "model": "Qwen/Qwen3-32B-AWQ",
+  "system": "medlight_graphrag",
+  "dataset": "pubmedqa",
+  "ablation": "none",
+  "token_budget": 1800,
+  "indexing_telemetry": {
+    "prompt_tokens": 186190,
+    "completion_tokens": 209652,
+    "total_tokens": 395842,
+    "cached_tokens": 0,
+    "llm_calls": 226,
+    "embedding_calls": 66,
+    "reranker_calls": 0,
+    "latency_ms": 4285056.536973454
+  },
+  "query_metrics": {
+    "n_samples": 200,
+    "accuracy": 0.515,
+    "mean_citation_precision": 0.915,
+    "mean_prompt_tokens": 2744.47,
+    "mean_completion_tokens": 226.83,
+    "mean_total_tokens": 2971.3,
+    "mean_llm_calls": 2.0,
+    "mean_latency_ms": 5148.62,
+    "p95_latency_ms": 6446.21,
+    "accuracy_per_1k_tokens": 0.1733
+  },
+  "full_telemetry_summary": {
+    "run_name": "medlight_graphrag_pubmedqa_none_B1800_pilot",
+    "totals": {
+      "prompt_tokens": 735084,
+      "completion_tokens": 255018,
+      "total_tokens": 990102,
+      "cached_tokens": 0,
+      "llm_calls": 626,
+      "embedding_calls": 266,
+      "reranker_calls": 200,
+      "umls_api_calls": 14,
+      "umls_cache_hits": 19,
+      "total_latency_ms": 5306162.81
+    },
+    "by_phase": {
+      "indexing_embed": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 64,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 9983.887070789933
+      },
+      "chunking": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 2,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 72.34504260122776
+      },
+      "indexing_extract": {
+        "prompt_tokens": 179235,
+        "completion_tokens": 209156,
+        "total_tokens": 388391,
+        "cached_tokens": 0,
+        "llm_calls": 205,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 4247495.400915854
+      },
+      "indexing_link": {
+        "prompt_tokens": 6955,
+        "completion_tokens": 496,
+        "total_tokens": 7451,
+        "cached_tokens": 0,
+        "llm_calls": 21,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 14,
+        "umls_cache_hits": 19,
+        "latency_ms": 27504.903944209218
+      },
+      "query_keywords": {
+        "prompt_tokens": 60414,
+        "completion_tokens": 16467,
+        "total_tokens": 76881,
+        "cached_tokens": 0,
+        "llm_calls": 200,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 292837.29489706457
+      },
+      "query_embed": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 200,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 8908.205813728273
+      },
+      "query_rerank": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 0,
+        "reranker_calls": 200,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 46620.87857350707
+      },
+      "query_synthesis": {
+        "prompt_tokens": 488480,
+        "completion_tokens": 28899,
+        "total_tokens": 517379,
+        "cached_tokens": 0,
+        "llm_calls": 200,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 672739.8897334933
+      }
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "run_tag": "naive_rag_medqa_none_B1800_pilot",
+  "model": "Qwen/Qwen3-32B-AWQ",
+  "system": "naive_rag",
+  "dataset": "medqa",
+  "ablation": "none",
+  "token_budget": 1800,
+  "indexing_telemetry": {
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0,
+    "cached_tokens": 0,
+    "llm_calls": 0,
+    "embedding_calls": 1,
+    "reranker_calls": 0,
+    "latency_ms": 7149.3963077664375
+  },
+  "query_metrics": {
+    "n_samples": 200,
+    "accuracy": 0.815,
+    "mean_citation_precision": 0.635,
+    "mean_prompt_tokens": 1389.11,
+    "mean_completion_tokens": 202.74,
+    "mean_total_tokens": 1591.85,
+    "mean_llm_calls": 1.0,
+    "mean_latency_ms": 4109.84,
+    "p95_latency_ms": 6649.6,
+    "accuracy_per_1k_tokens": 0.512
+  },
+  "full_telemetry_summary": {
+    "run_name": "naive_rag_medqa_none_B1800_pilot",
+    "totals": {
+      "prompt_tokens": 277822,
+      "completion_tokens": 40547,
+      "total_tokens": 318369,
+      "cached_tokens": 0,
+      "llm_calls": 200,
+      "embedding_calls": 201,
+      "reranker_calls": 0,
+      "umls_api_calls": 0,
+      "umls_cache_hits": 0,
+      "total_latency_ms": 828939.19
+    },
+    "by_phase": {
+      "indexing_embed": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 1,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 7149.3963077664375
+      },
+      "query_embed": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 200,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 8573.396927677095
+      },
+      "query_synthesis": {
+        "prompt_tokens": 277822,
+        "completion_tokens": 40547,
+        "total_tokens": 318369,
+        "cached_tokens": 0,
+        "llm_calls": 200,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 813216.3920952007
+      }
+    }
+  }
+}

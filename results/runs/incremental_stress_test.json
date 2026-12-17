@@ -1,0 +1,44 @@
+{
+  "base_docs": 80,
+  "results": [
+    {
+      "increment_pct": 10,
+      "new_docs": 8,
+      "total_docs": 88,
+      "incremental_tokens": 21709,
+      "full_rebuild_tokens": 174168,
+      "token_reduction_pct": 87.54,
+      "incremental_llm_calls": 15,
+      "full_rebuild_llm_calls": 99,
+      "incremental_wall_s": 45.75,
+      "full_rebuild_wall_s": 264.88,
+      "repo_graph_rebuilds": 1
+    },
+    {
+      "increment_pct": 25,
+      "new_docs": 20,
+      "total_docs": 100,
+      "incremental_tokens": 46689,
+      "full_rebuild_tokens": 199148,
+      "token_reduction_pct": 76.56,
+      "incremental_llm_calls": 32,
+      "full_rebuild_llm_calls": 116,
+      "incremental_wall_s": 90.6,
+      "full_rebuild_wall_s": 309.73,
+      "repo_graph_rebuilds": 1
+    },
+    {
+      "increment_pct": 50,
+      "new_docs": 40,
+      "total_docs": 120,
+      "incremental_tokens": 86807,
+      "full_rebuild_tokens": 239266,
+      "token_reduction_pct": 63.72,
+      "incremental_llm_calls": 57,
+      "full_rebuild_llm_calls": 141,
+      "incremental_wall_s": 157.21,
+      "full_rebuild_wall_s": 376.34,
+      "repo_graph_rebuilds": 1
+    }
+  ]
+}

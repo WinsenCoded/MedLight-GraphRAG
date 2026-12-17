@@ -1,0 +1,59 @@
+[
+  {
+    "baseline": "naive_rag",
+    "n_evaluated": 100,
+    "ours_win_rate_pct": 98.0,
+    "tie_rate_pct": 2.0,
+    "ours_loss_rate_pct": 0.0,
+    "ours_mean_scores": {
+      "clinical_accuracy": 4.99,
+      "citation_faithfulness": 4.95,
+      "comprehensiveness": 4.89,
+      "clinical_safety": 5.0
+    },
+    "base_mean_scores": {
+      "clinical_accuracy": 3.89,
+      "citation_faithfulness": 3.79,
+      "comprehensiveness": 2.53,
+      "clinical_safety": 4.75
+    }
+  },
+  {
+    "baseline": "lightrag_vanilla",
+    "n_evaluated": 100,
+    "ours_win_rate_pct": 71.0,
+    "tie_rate_pct": 5.0,
+    "ours_loss_rate_pct": 24.0,
+    "ours_mean_scores": {
+      "clinical_accuracy": 4.89,
+      "citation_faithfulness": 4.8,
+      "comprehensiveness": 4.58,
+      "clinical_safety": 4.98
+    },
+    "base_mean_scores": {
+      "clinical_accuracy": 4.47,
+      "citation_faithfulness": 4.35,
+      "comprehensiveness": 3.75,
+      "clinical_safety": 4.79
+    }
+  },
+  {
+    "baseline": "medgraphrag_repro",
+    "n_evaluated": 100,
+    "ours_win_rate_pct": 17.0,
+    "tie_rate_pct": 4.0,
+    "ours_loss_rate_pct": 79.0,
+    "ours_mean_scores": {
+      "clinical_accuracy": 4.35,
+      "citation_faithfulness": 4.49,
+      "comprehensiveness": 3.72,
+      "clinical_safety": 4.81
+    },
+    "base_mean_scores": {
+      "clinical_accuracy": 4.77,
+      "citation_faithfulness": 4.86,
+      "comprehensiveness": 4.62,
+      "clinical_safety": 5.0
+    }
+  }
+]

@@ -1,0 +1,143 @@
+{
+  "run_tag": "medlight_graphrag_pubmedqa_wo_cui_dedup_B2000_pilot",
+  "model": "Qwen/Qwen3-32B-AWQ",
+  "system": "medlight_graphrag",
+  "dataset": "pubmedqa",
+  "ablation": "wo_cui_dedup",
+  "token_budget": 2000,
+  "indexing_telemetry": {
+    "prompt_tokens": 179235,
+    "completion_tokens": 209154,
+    "total_tokens": 388389,
+    "cached_tokens": 0,
+    "llm_calls": 205,
+    "embedding_calls": 61,
+    "reranker_calls": 0,
+    "latency_ms": 4271551.471430808
+  },
+  "query_metrics": {
+    "n_samples": 200,
+    "accuracy": 0.675,
+    "mean_citation_precision": 0.87,
+    "mean_prompt_tokens": 2915.18,
+    "mean_completion_tokens": 255.75,
+    "mean_total_tokens": 3170.93,
+    "mean_llm_calls": 2.0,
+    "mean_latency_ms": 7244.73,
+    "p95_latency_ms": 9182.71,
+    "accuracy_per_1k_tokens": 0.2129
+  },
+  "full_telemetry_summary": {
+    "run_name": "medlight_graphrag_pubmedqa_wo_cui_dedup_B2000_pilot",
+    "totals": {
+      "prompt_tokens": 762271,
+      "completion_tokens": 260303,
+      "total_tokens": 1022574,
+      "cached_tokens": 0,
+      "llm_calls": 605,
+      "embedding_calls": 442,
+      "reranker_calls": 200,
+      "umls_api_calls": 101,
+      "umls_cache_hits": 451,
+      "total_latency_ms": 5520450.82
+    },
+    "by_phase": {
+      "indexing_embed": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 59,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 2861.351036466658
+      },
+      "chunking": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 2,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 92.78983529657125
+      },
+      "indexing_extract": {
+        "prompt_tokens": 179235,
+        "completion_tokens": 209154,
+        "total_tokens": 388389,
+        "cached_tokens": 0,
+        "llm_calls": 205,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 4253818.27689521
+      },
+      "indexing_link": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 101,
+        "umls_cache_hits": 451,
+        "latency_ms": 112266.03029109538
+      },
+      "query_keywords": {
+        "prompt_tokens": 60414,
+        "completion_tokens": 16467,
+        "total_tokens": 76881,
+        "cached_tokens": 0,
+        "llm_calls": 200,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 293518.6071768403
+      },
+      "query_embed": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 381,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 13037.597363814712
+      },
+      "query_rerank": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 0,
+        "reranker_calls": 200,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 50947.797575965524
+      },
+      "query_synthesis": {
+        "prompt_tokens": 522622,
+        "completion_tokens": 34682,
+        "total_tokens": 557304,
+        "cached_tokens": 0,
+        "llm_calls": 200,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 793908.3685697988
+      }
+    }
+  }
+}
