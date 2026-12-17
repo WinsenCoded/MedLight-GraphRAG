@@ -1,0 +1,41 @@
+# Environment & Secrets (NEVER commit .env!)
+.env
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# HPC / Slurm Logs & Runtime
+logs/
+run/
+*.out
+*.err
+
+# Data, Caches & Model Weights
+data/raw/
+data/processed/
+data/cache/
+*.sqlite
+*.db
+*.faiss
+hf_cache/
+results/runs/
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/*.fls
+paper/*.fdb_latexmk

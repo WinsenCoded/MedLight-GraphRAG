@@ -1,0 +1,14 @@
+\begin{table}[t]
+\centering
+\caption{Uji Pembaruan Inkremental (\textit{Incremental Graph Union}) vs Pembangunan Ulang Penuh (\textit{Full Rebuild}).}
+\label{tab:incremental_update}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Tambahan} & \textbf{Inc. Tok} & \textbf{Rebuild Tok} & \textbf{Hemat Tok} & \textbf{Inc. Calls} & \textbf{Repo Rebuild} \\
+\midrule
++10\% (8 dok) & 21,709 & 174,168 & \textbf{-87.5\%} & 15 & 0 \\
++25\% (20 dok) & 46,689 & 199,148 & \textbf{-76.6\%} & 32 & 0 \\
++50\% (40 dok) & 86,807 & 239,266 & \textbf{-63.7\%} & 57 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}

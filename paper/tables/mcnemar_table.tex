@@ -1,0 +1,23 @@
+\begin{table}[t]
+\centering
+\caption{Uji Signifikansi Statistik McNemar Berpasangan (\textit{MedLight-GraphRAG} vs Baseline).}
+\label{tab:mcnemar}
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Dataset} & \textbf{Baseline} & \textbf{N} & \textbf{Base} & \textbf{Ours} & \textbf{$\Delta$} & \textbf{$p$-value} \\
+\midrule
+healthfc (B2000) & lightrag\_vanilla & 200 & 0.595 & 0.605 & +0.010 & 0.8036 \\
+healthfc (B2000) & medgraphrag\_repro & 200 & 0.545 & 0.605 & +0.060 & 0.1114 \\
+healthfc (B2000) & naive\_rag & 200 & 0.565 & 0.605 & +0.040 & 0.2912 \\
+medmcqa (B2000) & lightrag\_vanilla & 200 & 0.615 & 0.595 & -0.020 & 0.6440 \\
+medmcqa (B2000) & medgraphrag\_repro & 200 & 0.610 & 0.595 & -0.015 & 0.7709 \\
+medmcqa (B2000) & naive\_rag & 200 & 0.595 & 0.595 & +0.000 & 1.0000 \\
+medqa (B2000) & lightrag\_vanilla & 200 & 0.810 & 0.805 & -0.005 & 1.0000 \\
+medqa (B2000) & medgraphrag\_repro & 200 & 0.735 & 0.805 & +0.070 & 0.0288$^*$ \\
+medqa (B2000) & naive\_rag & 200 & 0.775 & 0.805 & +0.030 & 0.2863 \\
+pubmedqa (B2000) & lightrag\_vanilla & 200 & 0.700 & 0.700 & +0.000 & 1.0000 \\
+pubmedqa (B2000) & medgraphrag\_repro & 200 & 0.630 & 0.700 & +0.070 & 0.0288$^*$ \\
+pubmedqa (B2000) & naive\_rag & 200 & 0.630 & 0.700 & +0.070 & 0.0094$^*$ \\
+\bottomrule
+\end{tabular}
+\end{table}

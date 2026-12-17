@@ -1,0 +1,68 @@
+# MedLight-GraphRAG — Model Configuration Tuned for mahoni01 HPC Cluster (Slurm)
+# Storage: /home/winsen/medlight-graphrag/hf_cache (90 TB shared NFS)
+# Default QOS: a100_1gpu (1x A100 GPU) — plus Multi-GPU profile if gpumax QOS allows >1 GPU.
+
+serving:
+  engine: "vllm"
+  enable_prefix_caching: true
+  max_concurrent_requests: 16
+  timeout_seconds: 180.0
+
+# Profile A (DEFAULT for QOS a100_1gpu — Heaviest SOTA Open-Weight Models for 1x A100 80GB)
+profile_a100_1gpu:
+  extractor:
+    model_id: "Qwen/Qwen3-32B"                     # 32B Dense BF16 (~64GB) or AWQ (~18GB) — Apache 2.0
+    dtype: "bfloat16"
+    tensor_parallel_size: 1
+    max_model_len: 32768
+  generator_medical:
+    model_id: "google/medgemma-27b-text-it"        # 27B Medical Specialist BF16 (~54GB, 87.7% MedQA)
+    dtype: "bfloat16"
+    tensor_parallel_size: 1
+    max_model_len: 16384
+  generator_70b_awq:
+    model_id: "Valdemardi/DeepSeek-R1-Distill-Llama-70B-AWQ"  # 70B Reasoning AWQ-4bit (~40GB VRAM, fits 1x A100 80GB!)
+    quantization: "awq"
+    tensor_parallel_size: 1
+    max_model_len: 16384
+  judge:
+    model_id: "Qwen/Qwen3-32B"                     # Cross-family judge when evaluating MedGemma / Llama-70B
+    dtype: "bfloat16"
+    tensor_parallel_size: 1
+
+# Profile B (If QOS gpumax allows 4x-8x A100 GPUs on node a100)
+profile_a100_multi_gpu:
+  extractor:
+    model_id: "Qwen/Qwen3-235B-A22B-Instruct-2507" # 235B MoE (FP8 on 4x80GB / BF16 on 8x80GB)
+    dtype: "bfloat16"
+    tensor_parallel_size: 8
+  generator_medical:
+    model_id: "baichuan-inc/Baichuan-M3-235B"      # 235B Medical MoE (Apache 2.0)
+    dtype: "bfloat16"
+    tensor_parallel_size: 8
+  judge:
+    model_id: "Qwen/Qwen3-235B-A22B"
+    dtype: "bfloat16"
+    tensor_parallel_size: 8
+
+# Embeddings, Reranker & Zero-Token UMLS Entity Linker (Shared across all profiles)
+embeddings:
+  general_frontier:
+    model_id: "Qwen/Qwen3-Embedding-8B"            # 8B Dense (~16GB VRAM) — Apache 2.0
+    weight: 0.50
+  biomedical_specialist:
+    query_model_id: "ncbi/MedCPT-Query-Encoder"
+    article_model_id: "ncbi/MedCPT-Article-Encoder"
+    weight: 0.50
+
+reranker:
+  enabled: true
+  primary: "Qwen/Qwen3-Reranker-8B"
+  biomedical_fast: "ncbi/MedCPT-Cross-Encoder"
+
+entity_linker:
+  sapbert_model_id: "cambridgeltl/SapBERT-from-PubMedBERT-fulltext"
+  high_confidence_threshold: 0.85
+  ambiguous_lower_threshold: 0.65
+  umls_api_base: "https://uts-ws.nlm.nih.gov/rest"
+  umls_cache_db: "data/cache/umls_cache.sqlite"

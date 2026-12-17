@@ -1,0 +1,14 @@
+\begin{table}[t]
+\centering
+\caption{Evaluasi \textit{Long-Form QA} BioASQ (\textit{Position-Debiased LLM-as-a-Judge}, Skala 1--5).}
+\label{tab:bioasq_judge}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{vs Baseline} & \textbf{Win (\%)} & \textbf{Tie (\%)} & \textbf{Acc} & \textbf{Cit.} & \textbf{Comp.} & \textbf{Safety} \\
+\midrule
+naive\_rag & \textbf{98.0\%} & 2.0\% & 4.99 & 4.95 & 4.89 & 5.00 \\
+lightrag\_vanilla & \textbf{71.0\%} & 5.0\% & 4.89 & 4.80 & 4.58 & 4.98 \\
+medgraphrag\_repro & \textbf{17.0\%} & 4.0\% & 4.35 & 4.49 & 3.72 & 4.81 \\
+\bottomrule
+\end{tabular}
+\end{table}

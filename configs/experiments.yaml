@@ -1,0 +1,100 @@
+# MedLight-GraphRAG — Benchmark, Ablation & Incremental Update Experiment Suite
+
+experiment:
+  name: "medlight_graphrag_v1"
+  seed: 42
+  output_dir: "results/runs"
+  checkpoint_every_n: 10
+  resume: true
+
+# Static Clinical RepoGraph (Expanded Tier-2: Textbooks + StatPearls = 427,049 chunks + Tier-3 Live UMLS UTS API)
+repo_graph:
+  tier2_corpus: "MedRAG/textbooks+MedRAG/statpearls"   # 125,847 textbooks + 301,202 NCBI StatPearls = 427,049 chunks
+  max_textbook_chunks: 427049                          # 100% full expanded Tier-2 corpus cached in data/cache/tier2_expanded
+  tier3_umls_enabled: true
+  semantic_chunking:
+    min_tokens: 120
+    max_tokens: 512
+    similarity_drop_percentile: 20     # Split at bottom 20% adjacent sentence similarity
+
+# Light-U-Retrieval Hyperparameters (HPC-Maximized Memory, Strict LLM Token Budget)
+retrieval:
+  top_k_clinical_tags: 3               # Top-Down U-Retrieval tag super-nodes
+  top_k_low_level_entities: 12         # LightRAG low-level entity keys K_v
+  top_k_high_level_relations: 12       # LightRAG high-level relation keys K_e
+  ppr_alpha: 0.85                      # Personalized PageRank damping on 3-tier graph
+  ppr_max_hops: 2                      # 2-hop Bottom-Up Triple-Tier traversal (T3 -> T2 -> T1)
+  rerank_top_n: 20                     # Candidates scored by Qwen3-Reranker-8B before budget packing
+  default_token_budget: 3000           # B_max context budget fed into Call 2 (Prompt P4)
+  verify_citations: true               # Zero-hallucination deterministic citation verifier
+
+# Medical Benchmarks (100% Aligned with MedGraphRAG ACL 2025 & MIRAGE Full Test Splits)
+datasets:
+  - name: "medqa"
+    hf_path: "GBaker/MedQA-USMLE-4-options"
+    split: "test"
+    task_type: "mcq"
+    pilot_samples: 200
+    full_samples: 1273
+  - name: "pubmedqa"
+    hf_path: "qiaojin/PubMedQA"
+    subset: "pqa_labeled"
+    split: "train"
+    task_type: "yes_no_maybe"
+    pilot_samples: 200
+    full_samples: 1000
+  - name: "mmlu_med"
+    hf_path: "cais/mmlu"
+    subset: "6_medical_subjects"
+    split: "test"
+    task_type: "mcq"
+    pilot_samples: 200
+    full_samples: 1089
+  - name: "medmcqa"
+    hf_path: "openlifescienceai/medmcqa"
+    split: "validation"
+    task_type: "mcq"
+    pilot_samples: 200
+    full_samples: 4183
+  - name: "healthfc"
+    hf_path: "ImperialCollegeLondon/health_fact"
+    split: "test"
+    task_type: "fact_check"
+    pilot_samples: 200
+    full_samples: 1235
+  - name: "bioasq"
+    hf_path: "kroshan/BioASQ"
+    split: "validation"
+    task_type: "long_form"
+    pilot_samples: 100
+    full_samples: 0          # 0 = 100% full validation split
+
+# Systems Compared in Main Table
+systems:
+  - "naive_rag"                        # Baseline 1: Dense Vector RAG (MedCPT + Qwen3-Emb)
+  - "lightrag_vanilla"                 # Baseline 2: Vanilla LightRAG (Flat Graph, Dual-Level)
+  - "medgraphrag_repro"                # Baseline 3: MedGraphRAG (3-Tier + Iterative U-Retrieval)
+  - "medlight_graphrag"                # Proposed: MedLight-GraphRAG (Full Both Worlds)
+
+# Ablation Study Matrix
+ablations:
+  - name: "wo_tier3_umls"
+    overrides: { enable_tier3_umls: false }
+  - name: "wo_tier2_textbooks"
+    overrides: { enable_tier2_textbooks: false }
+  - name: "wo_dual_level_high"
+    overrides: { retrieval_mode: "low_only" }
+  - name: "wo_dual_level_low"
+    overrides: { retrieval_mode: "high_only" }
+  - name: "wo_cui_dedup"
+    overrides: { enable_cui_dedup: false }
+  - name: "wo_neural_reranker"
+    overrides: { enable_reranker: false }
+  - name: "wo_tag_hierarchy"
+    overrides: { enable_tag_hierarchy: false }
+
+# Token Budget Pareto Sweep
+token_budget_sweep: [1000, 2000, 3000, 4000, 8000]
+
+# Incremental Update Stress Test (New Documents Appended Without Rebuilding RepoGraph)
+incremental_update_fractions: [0.10, 0.25, 0.50]

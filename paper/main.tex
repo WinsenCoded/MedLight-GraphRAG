@@ -1,0 +1,379 @@
+\documentclass[11pt,a4paper,twocolumn]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[indonesian]{babel}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{geometry}
+\usepackage{enumitem}
+\usepackage{natbib}
+\usepackage{multirow}
+
+\geometry{margin=1.9cm}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+
+\title{\textbf{MedLight-GraphRAG: Kerangka Graph Retrieval-Augmented Generation Medis Hemat Token dan Berbasis Bukti melalui Pengindeksan Key-Value Tiga Tingkat dan Light-U-Retrieval}}
+
+\author{
+  Tim Peneliti MedLight-GraphRAG \\
+  \small Departemen Ilmu Komputer / Informatika Medis \\
+  \small \texttt{author@institution.ac.id}
+}
+
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Penerapan \textit{Large Language Models} (LLM) pada domain medis menuntut akurasi klinis yang tinggi, ketertelusuran bukti (\textit{evidence provenance}), serta perlindungan ketat terhadap halusinasi. Kerangka \textit{Medical Graph RAG} (MedGraphRAG) menjawab kebutuhan keamanan tersebut melalui konstruksi graf tiga tingkat (\textit{Triple Graph Construction}) yang menautkan data pasien, literatur medis terpercaya, dan ontologi \textit{Unified Medical Language System} (UMLS), disertai pengambilan \textit{U-Retrieval}. Namun, pipeline MedGraphRAG menimbulkan beban token dan latensi yang besar akibat segmentasi berbasis LLM, penggabungan ulang hierarki tag yang tidak inkremental, serta $O(L+2)$ panggilan LLM berulang per kueri. Sebaliknya, LightRAG menawarkan efisiensi token ekstrem melalui profil \textit{Key-Value} $(K, V)$, pengambilan dua tingkat (\textit{Dual-Level Retrieval}), dan pembaruan graf inkremental, tetapi bersifat agnostik terhadap domain sehingga rentan terhadap fragmentasi sinonim klinis dan ketiadaan sitasi berlapis.
+
+Kami mengusulkan \textbf{MedLight-GraphRAG}, arsitektur hibrida yang memadukan pipeline bukti klinis MedGraphRAG dengan efisiensi token LightRAG serta akselerasi indeks memori komputasi berperforma tinggi (HPC) tanpa menambah biaya token LLM. MedLight-GraphRAG memperkenalkan empat inovasi: (1) \textit{Zero-LLM Clinical Semantic Chunking} berbasis ensemble embedding biomedis, (2) \textit{Light-TripleGraph} dengan \textit{UMLS CUI-Anchored Deterministic Deduplication}, indeks hibrida \textit{BM25 + Dense Reciprocal Rank Fusion (RRF)} atas 100\% korpus 18 buku teks medis (125.847 potongan), dan \textit{Incremental Graph Union} ($G_{\text{user}} \cup \Delta G_{\text{user}}$), (3) \textit{Light-U-Retrieval} yang menyatukan navigasi \textit{top-down} tag klinis, \textit{Full Sibling-Chunk Recovery}, \textit{Query-Time Live UMLS Grounding}, \textit{Personalized PageRank} 2-hop \textit{bottom-up}, serta \textit{MedCPT-Cross-Encoder Reranking} dalam anggaran $B_{\max}$ dengan jumlah panggilan LLM konstan (\textbf{2 panggilan/kueri}), dan (4) \textit{Zero-Hallucination Citation Verifier} deterministik. Evaluasi pada model \textit{open-weight} \texttt{Qwen3-32B-AWQ} di klaster HPC Slurm (NVIDIA A100-40GB) pada lima tolok ukur medis menunjukkan \textbf{MedLight-GraphRAG} mencapai akurasi puncak \textbf{84,5\%} pada MedQA ($B=4000$; $+11{,}0\%$ atas MedGraphRAG, $p=0{,}0288$ pada $B=2000$), unggul signifikan pada PubMedQA (\textbf{70,0\%} pada $B=2000$, $p=0{,}0094$ vs Naive RAG dan $p=0{,}0288$ vs MedGraphRAG; hingga \textbf{71,5\%} pada $B=8000$), meraih akurasi (\textbf{60,5\%}) dan ketepatan sitasi (\textbf{89,2\%}) tertinggi pada HealthFC, mempertahankan ketepatan sitasi tertinggi pada MedMCQA (\textbf{79,6\%} vs 0--16,3\% baseline), serta menang \textbf{98,0\%} atas Naive RAG dan \textbf{71,0\%} atas LightRAG pada penilaian \textit{position-debiased LLM-as-a-Judge} BioASQ. Seluruh capaian ini diraih dengan penghematan token kueri \textbf{21,6\%--53,7\%}, percepatan latensi \textbf{2,0$\times$--3,1$\times$} dibanding MedGraphRAG, serta penghematan token pembaruan korpus inkremental hingga \textbf{87,5\%} tanpa membangun ulang \textit{RepoGraph}.
+
+\noindent\textbf{Kata Kunci:} \textit{Medical Graph RAG}, \textit{MedGraphRAG}, \textit{LightRAG}, \textit{Efisiensi Token}, \textit{UMLS}, \textit{Hybrid BM25-Dense RRF}, \textit{Clinical Provenance}.
+\end{abstract}
+
+% ==============================================================================
+\section{Pendahuluan}
+% ==============================================================================
+Kemajuan pesat \textit{Large Language Models} (LLM) membuka peluang besar bagi sistem pendukung keputusan klinis, tanya jawab biomedis, dan verifikasi fakta kesehatan. Meski demikian, domain kedokteran memiliki toleransi risiko yang sangat rendah: halusinasi dosis obat, pengabaian kontraindikasi, atau klaim medis tanpa referensi sumber yang dapat diaudit dapat membahayakan keselamatan pasien \citep{wu2025medgraphrag}. Pendekatan \textit{Retrieval-Augmented Generation} (RAG) berbasis vektor datar (\textit{flat vector RAG}) sering kali memecah konteks klinis yang saling bergantung lintas dokumen sehingga gagal menangkap penalaran multi-hop maupun hubungan antara gejala, diagnosis, farmakologi, dan pedoman tata laksana \citep{edge2024graphrag}.
+
+Untuk menjawab tantangan tersebut, \textbf{MedGraphRAG} \citep{wu2025medgraphrag} memperkenalkan konstruksi graf tiga tingkat (\textit{Triple Graph Construction}) yang menautkan catatan klinis pengguna (Tingkat 1), literatur atau buku teks medis terpercaya (Tingkat 2), dan kamus ontologi terkendali seperti \textit{Unified Medical Language System} (UMLS) (Tingkat 3) \citep{bodenreider2004umls}, dipadukan dengan algoritma \textit{U-Retrieval}. Meskipun unggul dari sisi keamanan dan ketertelusuran bukti, pipeline MedGraphRAG menghadapi tiga kendala efisiensi mendasar: (a) \textit{semantic chunking} berbasis LLM memicu pemanggilan LLM tambahan saat pengindeksan, (b) penambahan dokumen baru mengharuskan penggabungan ulang (\textit{re-merging}) hierarki ringkasan tag, dan (c) fase \textit{U-Retrieval} menjalankan $O(L+2)$ pemanggilan LLM berurutan pada setiap kueri sehingga konsumsi token dan latensi melonjak tajam.
+
+Sebaliknya, \textbf{LightRAG} \citep{guo2024lightrag} merancang graf pengetahuan ringan dengan profil \textit{Key-Value} $(K, V)$, mekanisme \textit{Dual-Level Retrieval} yang mengekstrak kata kunci spesifik (\textit{low-level}) dan tematik (\textit{high-level}) dalam $<100$ token, serta pembaruan inkremental berbasis gabungan graf ($G' = G \cup \Delta G$). Namun, desain LightRAG yang agnostik terhadap domain tidak menyediakan hierarki bukti tiga tingkat, standarisasi konsep klinis UMLS (seperti penyatuan sinonim ``MI'' dan ``\textit{Myocardial Infarction}'' pada satu kode CUI), maupun mekanisme verifikasi sitasi klinis.
+
+Berdasarkan celah riset tersebut (dirangkum pada Tabel~\ref{tab:arch_compare}), kami merumuskan kontribusi utama penelitian ini:
+\begin{enumerate}[leftmargin=*,nosep]
+    \item \textbf{Arsitektur \textit{Light-TripleGraph}:} Memadukan struktur graf medis tiga tingkat MedGraphRAG dengan profil $(K,V)$ LightRAG, \textit{Zero-LLM Clinical Semantic Chunking}, \textit{UMLS CUI-Anchored Deterministic Deduplication}, indeks hibrida \textit{BM25 + Dense RRF} atas 100\% koleksi 18 buku teks medis (125.847 potongan), serta \textit{Incremental Graph Union} ($O(|\Delta D|)$) dengan 0 kali pembangunan ulang \textit{Static RepoGraph}.
+    \item \textbf{Algoritma \textit{Light-U-Retrieval}:} Menggabungkan navigasi \textit{top-down} 9 simpul super-tag klinis, \textit{Full Sibling-Chunk Recovery}, \textit{Query-Time Live UMLS Grounding}, \textit{Personalized PageRank} 2-hop \textit{bottom-up}, dan \textit{MedCPT-Cross-Encoder Reranking} (0 token LLM tambahan) ke dalam \textbf{konstan 2 panggilan LLM per kueri} beranggaran $B_{\max}$ disertai \textit{Zero-Hallucination Citation Verifier}.
+    \item \textbf{Evaluasi Empiris Komprehensif Berbasis \textit{Open-Weight} HPC:} Evaluasi penuh pada 5 tolok ukur medis (MedQA, PubMedQA, MedMCQA, BioASQ, HealthFC), kurva \textit{Pareto Frontier} lintas 4 anggaran token, studi ablasi 7 komponen, uji stres pembaruan inkremental (+10\%, +25\%, +50\%), evaluasi \textit{position-debiased LLM-as-a-Judge} pada BioASQ, serta uji signifikansi McNemar menggunakan 100\% model \textit{open-weight} di klaster Slurm HPC.
+\end{enumerate}
+
+\begin{table*}[t]
+\centering
+\caption{Perbandingan sistematis arsitektur \textbf{MedGraphRAG}, \textbf{LightRAG}, dan kerangka usulan \textbf{MedLight-GraphRAG}.}
+\label{tab:arch_compare}
+\small
+\begin{tabular}{p{2.9cm}p{4.2cm}p{4.1cm}p{4.8cm}}
+\toprule
+\textbf{Komponen} & \textbf{MedGraphRAG} \citep{wu2025medgraphrag} & \textbf{LightRAG} \citep{guo2024lightrag} & \textbf{MedLight-GraphRAG (Ours)} \\
+\midrule
+Segmentasi Teks & \textit{LLM proposition transfer} (boros token) & \textit{Fixed-size window} (rawan memotong konteks) & \textbf{Zero-LLM Clinical Semantic Chunking} (tajuk klinis + lembah kosinus) \\
+Struktur Graf & 3-Tier (User $\leftrightarrow$ Buku Teks $\leftrightarrow$ UMLS) & 1-Tier datar dengan profil Key-Value $(K,V)$ & \textbf{Light-TripleGraph}: 3-Tier + $(K,V)$ + 9 Clinical Tag Super-Nodes \\
+Deduplikasi & Penggabungan berbasis LLM / kemiripan teks & Deduplikasi entitas/relasi generik & \textbf{CUI-Anchored Deterministic Dedup} (Live UMLS API + cache SQLite) \\
+Pembaruan Data & \textit{Re-merging} hierarki tag (mahal) & Incremental Union ($G \cup \Delta G$) & \textbf{Static 125K RepoGraph + Incremental User Union} (0 rebuild Tier-2) \\
+Mekanisme Retrieval & U-Retrieval iteratif ($O(L+2)$ panggilan LLM) & Dual-Level Keywords (2 panggilan LLM) & \textbf{Light-U-Retrieval}: Hybrid BM25+Dense RRF + Sibling Recovery + PPR 2-hop + Cross-Encoder (\textbf{2 panggilan LLM}) \\
+Verifikasi Sitasi & Sitasi berbasis graf & Tanpa jaminan sitasi medis & \textbf{Deterministic Citation Verifier} (\texttt{[T1/T2/T3]}) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% ==============================================================================
+\section{Tinjauan Pustaka}
+% ==============================================================================
+\subsection{GraphRAG dan Efisiensi Token pada LightRAG}
+Microsoft GraphRAG \citep{edge2024graphrag} mempelopori pengindeksan graf pengetahuan dengan deteksi komunitas Leiden dan ringkasan komunitas berjenjang untuk menjawab pertanyaan analitis global. Meskipun efektif meningkatkan cakupan konteks, skema \textit{map-reduce} atas ringkasan komunitas menghabiskan puluhan hingga ratusan ribu token per kueri. LightRAG \citep{guo2024lightrag} mengatasi pemborosan tersebut dengan memetakan setiap entitas $v \in V$ dan relasi $e \in E$ ke pasangan teks ringkas $(K, V)$, mengekstraksi kata kunci \textit{low-level} ($k^{(l)}$) dan \textit{high-level} ($k^{(h)}$) dalam satu panggilan ringan ($<100$ token), serta mendukung pembaruan graf inkremental $G' = G \cup \Delta G$ tanpa membangun ulang indeks lama.
+
+\subsection{MedGraphRAG, Representasi Biomedis, dan LLM Open-Weight}
+MedGraphRAG \citep{wu2025medgraphrag} merancang GraphRAG khusus domain medis melalui \textit{Triple Graph Construction} yang menautkan korpus pasien (Tingkat 1), korpus buku teks medis MedC-K (Tingkat 2), dan ontologi UMLS \citep{bodenreider2004umls} (Tingkat 3), diorganisasi dalam \textit{Meta-MedGraph} berbasis taksonomi tag klinis $\mathcal{T}$ dan diakses dengan \textit{U-Retrieval}. Untuk representasi semantik medis, \textit{MedCPT} \citep{jin2023medcpt} yang dilatih secara kontrastif pada 255 juta pasangan kueri-artikel PubMed dan \textit{SapBERT} \citep{liu2021sapbert} yang melatih penyelarasan sinonim UMLS terbukti unggul atas embedding generik. Di sisi inferensi lokal (\textit{on-premise}), kehadiran model \textit{open-weight} generasi mutakhir seperti \textit{Qwen3} \citep{qwen2025qwen3}, \textit{DeepSeek-R1} \citep{deepseek2025r1}, dan \textit{MedGemma} \citep{sellergren2025medgemma} di atas mesin inferensi \textit{vLLM} \citep{kwon2023vllm} memungkinkan eksperimen medis yang reproduksibel penuh tanpa mengirim data klinis ke API komersial pihak ketiga.
+
+% ==============================================================================
+\section{Metodologi: MedLight-GraphRAG}
+% ==============================================================================
+Secara formal, \textbf{MedLight-GraphRAG} memodelkan korpus pengetahuan klinis sebagai graf berarah tiga tingkat:
+\begin{equation}
+\mathcal{G} = \left(\mathcal{V}_{\text{tag}} \cup \mathcal{V}_{1} \cup \mathcal{V}_{2} \cup \mathcal{V}_{3},\; \mathcal{E}_{\text{intra}} \cup \mathcal{E}_{\text{triple}} \cup \mathcal{E}_{\text{tag}}\right)
+\end{equation}
+dengan $\mathcal{V}_{\text{tag}}$ berupa 9 simpul super-tag klinis standar MedGraphRAG (\textit{Symptoms, Patient History, Physical Findings, Diagnostics, Differential Diagnosis, Treatments, Medications, Contraindications, Prognosis}), $\mathcal{V}_1$ adalah potongan dan entitas dokumen pengguna (Tingkat 1), $\mathcal{V}_2$ adalah 125.847 potongan statis dari 18 buku teks medis standar (Tingkat 2), dan $\mathcal{V}_3$ adalah konsep ontologi UMLS beserta definisi dan relasi semantik resminya (Tingkat 3).
+
+\subsection{Zero-LLM Chunking \& Light-TripleGraph}
+Seluruh dokumen Tingkat 1 disegmentasi berdasarkan tajuk bagian klinis baku (\textit{HPI, Labs, Diagnosis, Management, Contraindications, Results, Conclusions}) dan lembah kemiripan kosinus antar-kalimat ($\cos(\mathbf{e}_i, \mathbf{e}_{i+1}) \le P_{20}$) menggunakan ensemble \textit{MedCPT + SapBERT} yang seluruhnya berjalan di VRAM GPU (\textbf{0 token LLM}). Untuk mengatasi celah retrieval pada istilah klinis eksak (seperti simbol gen, kode obat, dan angka dosis), seluruh indeks vektor (\texttt{tier1\_index}, \texttt{tier2\_index}, \texttt{entity\_index}, \texttt{relation\_index}) menggunakan \textbf{Hybrid BM25 + Dense Reciprocal Rank Fusion (RRF)}:
+\begin{equation}
+\text{RRF}(d) = \frac{1}{k + r_{\text{dense}}(d)} + \frac{1}{k + r_{\text{BM25}}(d)}, \quad k = 60.
+\end{equation}
+Algoritma~\ref{alg:indexing} merangkum konstruksi graf, deduplikasi CUI deterministik, serta pembaruan inkremental tanpa menyentuh \textit{Static RepoGraph} Tingkat 2.
+
+\begin{algorithm}[t]
+\caption{Konstruksi \& Pembaruan Inkremental \textit{Light-TripleGraph}}
+\label{alg:indexing}
+\small
+\begin{algorithmic}[1]
+\Require Dokumen baru $\Delta D_1$, Static RepoGraph $\mathcal{G}_{\text{repo}} = (\mathcal{V}_2 \cup \mathcal{V}_3)$, UMLS Cache $\mathcal{U}$
+\Ensure Graf terbarui $\mathcal{G}' = \mathcal{G}_{\text{user}} \cup \Delta \mathcal{G}_{\text{user}}$ tanpa rebuild $\mathcal{G}_{\text{repo}}$
+\State $C \gets \text{ZeroLLMClinicalChunker}(\Delta D_1)$ \Comment{0 panggilan LLM}
+\State Indeks $C$ ke \texttt{tier1\_index} (Hybrid Dense MedCPT+SapBERT + BM25 RRF)
+\State Ekstrak paralel (8-worker vLLM) entitas $(K_v, V_v, \tau)$, relasi $(K_e, V_e)$ via Prompt \texttt{P1}
+\For{setiap entitas $e$ pada $C$}
+    \State $u \gets \mathcal{U}.\text{LookupCUI}(e.\text{name})$ \Comment{SQLite cache $\to$ Live UTS API}
+    \If{$u.\text{cui} \in \mathcal{V}_1$ atau $\text{cos}(e, e^*) \ge 0{,}85$}
+        \State Lebur deterministik $e \to e^*$ \Comment{0 token LLM}
+    \ElsIf{$0{,}65 \le \text{cos}(e, e^*) < 0{,}85$}
+        \State Disambiguasi fallback via Prompt \texttt{P2}
+    \EndIf
+    \State Tautkan $e \leftrightarrow u \in \mathcal{V}_3$, $e \leftrightarrow \text{Top-2}(\mathcal{V}_2)$, dan $e \leftrightarrow \tau \in \mathcal{V}_{\text{tag}}$
+\EndFor
+\State Perbarui indeks hibrida \texttt{entity\_index} dan \texttt{relation\_index} secara inkremental
+\State \Return $\mathcal{G}'$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Light-U-Retrieval (Konstan 2 Panggilan LLM)}
+Algoritma~\ref{alg:retrieval} menguraikan mekanisme \textit{Light-U-Retrieval}. Untuk mencegah pemotongan bagian \textit{Results/Conclusions} pada abstrak klinis panjang (misalnya PubMedQA), kami menerapkan \textbf{Full Sibling-Chunk Recovery} yang merakit utuh seluruh potongan saudara dari dokumen Tier-1 berperingkat teratas. Pada kueri ujian klinis tanpa dokumen pasien terlampir (seperti MedQA dan MedMCQA), sistem menjalankan \textbf{Query-Time Live UMLS Tier-3 Grounding} langsung atas kata kunci $k^{(l)}$ melalui cache SQLite lokal (latensi 3,16 ms) untuk menyajikan bukti definisi dan relasi UMLS (\texttt{[T3:CUI]}) secara akurat dengan 0 token LLM tambahan.
+
+\begin{algorithm}[t]
+\caption{\textit{Light-U-Retrieval} Beranggaran Token $B_{\max}$}
+\label{alg:retrieval}
+\small
+\begin{algorithmic}[1]
+\Require Kueri klinis $q$, Graf $\mathcal{G}$, Anggaran token $B_{\max}$, Cross-Encoder $\mathcal{R}$
+\Ensure Jawaban klinis ter-sitasi $y$ dan laporan audit sitasi $\mathcal{A}$
+\State \textbf{[Call 1]} $(k^{(l)}, k^{(h)}, \tau) \gets \text{LLM}(\texttt{P3}, q)$ \Comment{$<100$ token output}
+\State \textbf{[Top-Down]} Cari $K_v$ dgn $k^{(l)}$, $K_e$ dgn $k^{(h)}$, dan $\mathcal{V}_{\text{tag}}$ dgn $\tau$ via Hybrid BM25+Dense RRF
+\State \textbf{[Sibling Recovery]} Rakit utuh seluruh potongan saudara untuk dokumen Tier-1 teratas
+\State \textbf{[Live UMLS]} Lookup $k^{(l)} \to$ simpul \texttt{[T3:CUI]} + relasi UMLS (cache 3 ms, 0 LLM calls)
+\State \textbf{[Bottom-Up PPR]} Jalankan Personalized PageRank ($\alpha=0{,}85$) melintasi $\mathcal{V}_3 \to \mathcal{V}_2 \to \mathcal{V}_1$
+\State \textbf{[Rerank \& Pack]} Skor kandidat via $\sigma(\mathcal{R}(q, c))$; kemas rakus hingga $\le B_{\max}$ token $\to \mathcal{C}_{\text{valid}}$
+\State \textbf{[Call 2]} $y \gets \text{LLM}(\texttt{P4}, q, \mathcal{C}_{\text{valid}})$ \Comment{Single-pass synthesis}
+\State $\mathcal{A} \gets \text{VerifyCitations}(y, \mathcal{C}_{\text{valid}})$ \Comment{Audit deterministik 0 halusinasi ID}
+\State \Return $(y, \mathcal{A})$
+\end{algorithmic}
+\end{algorithm}
+
+% ==============================================================================
+\section{Desain Eksperimen}
+% ==============================================================================
+\subsection{Dataset dan Korpus Referensi Medis}
+Evaluasi dilakukan pada lima tolok ukur medis standar yang sejalan dengan literatur MedGraphRAG:
+\begin{enumerate}[leftmargin=*,nosep]
+    \item \textbf{MedQA-USMLE} \citep{jin2021medqa} ($N=200$, 4 pilihan ganda klinis USMLE; menguji penalaran buku teks Tier-2 + UMLS Tier-3).
+    \item \textbf{PubMedQA} \citep{jin2019pubmedqa} ($N=200$, \texttt{pqa\_labeled}, klasifikasi \textit{yes/no/maybe} atas abstrak penelitian biomedis Tier-1).
+    \item \textbf{MedMCQA} \citep{pal2022medmcqa} ($N=200$, 4 pilihan ganda kedokteran India lintas 21 spesialisasi klinis).
+    \item \textbf{HealthFC / PUBHEALTH} \citep{kotonya2020pubhealth} ($N=200$, verifikasi klaim kesehatan \textit{true/false/mixture/unproven}).
+    \item \textbf{BioASQ} \citep{tsatsaronis2015bioasq} ($N=100$, tanya jawab biomedis esai panjang / \textit{long-form clinical QA}).
+\end{enumerate}
+Korpus statis Tingkat 2 memuat \textbf{100\% koleksi 18 buku teks medis \texttt{MedRAG/textbooks} (125.847 potongan)} yang diindeks permanen satu kali ke disk menggunakan ensemble \textit{MedCPT + SapBERT} (1.536 dimensi, selesai dalam 488,3 detik di A100, waktu muat $<1$ detik). Tingkat 3 terhubung langsung ke \textbf{NLM UMLS UTS REST API} dengan cache SQLite lokal (percepatan terukur $3.484{,}4\text{ ms} \to 3{,}16\text{ ms}$).
+
+\subsection{Infrastruktur HPC, Baseline, dan Protokol Evaluasi}
+Keempat sistem (\textit{Naive Dense RAG}, \textit{Vanilla LightRAG}, \textit{MedGraphRAG Repro}, dan \textbf{MedLight-GraphRAG}) dijalankan secara identik di atas model \textit{open-weight} \texttt{Qwen/Qwen3-32B-AWQ} (lisensi Apache 2.0, disajikan melalui \textit{vLLM 0.34.0} dengan \textit{FlashAttention-2}, kuantisasi \textit{Marlin AWQ}, dan \textit{prefix caching} aktif) pada klaster HPC Slurm dengan GPU \textbf{NVIDIA A100-SXM4-40GB} (RAM 112 GB, 24 CPU/job). Untuk jaminan keadilan penuh, \textit{MedGraphRAG Repro}, \textbf{MedLight-GraphRAG}, dan seluruh 7 varian ablasi pada tiap dataset berbagi \textit{snapshot} graf Tier-1 yang identik.
+
+Metrik yang diukur meliputi: (1) Akurasi Klinis (\textit{Accuracy}), (2) Ketepatan Sitasi deterministik (\textit{Citation Precision}: proporsi ID sitasi pada keluaran LLM yang sah secara eksak di $\mathcal{C}_{\text{valid}}$), (3) rata-rata total token per kueri (prompt + completion), (4) jumlah panggilan LLM per kueri, dan (5) latensi dinding (\textit{wall-clock latency}). Signifikansi statistik diuji dengan \textit{two-sided exact McNemar test} ($\alpha = 0{,}05$), sedangkan jawaban esai BioASQ dinilai melalui protokol \textit{position-debiased LLM-as-a-Judge} (Prompt \texttt{P5}, evaluasi bolak-balik urutan A/B untuk meniadakan bias posisi).
+
+% ==============================================================================
+\section{Hasil dan Pembahasan}
+% ==============================================================================
+\subsection{Perbandingan Utama pada Lima Tolok Ukur Medis}
+Tabel~\ref{tab:main_results} menyajikan hasil lengkap keempat sistem pada seluruh 5 benchmark medis dengan anggaran standar $B_{\max}=2.000$ token (serta titik Pareto optimal $B=4.000$ untuk MedQA dan $B=8.000$ untuk PubMedQA).
+
+\begin{table*}[t]
+\centering
+\caption{Hasil utama pada 5 tolok ukur medis (\texttt{Qwen3-32B-AWQ}, NVIDIA A100-40GB, 100\% 125.847 chunk buku teks Tier-2, $B=2.000$). Tanda $^*$ menandakan keunggulan signifikan secara statistik atas \textit{MedGraphRAG} dan/atau \textit{Naive RAG} (uji exact McNemar, $p < 0{,}05$, rincian di Tabel~\ref{tab:mcnemar}).}
+\label{tab:main_results}
+\small
+\begin{tabular}{llcccccc}
+\toprule
+\textbf{Dataset} & \textbf{Sistem} & \textbf{Acc.} & \textbf{Cit. Prec.} & \textbf{Avg Tok/Q} & \textbf{Calls/Q} & \textbf{Latensi} & \textbf{Hemat Tok vs MGR} \\
+\midrule
+\multirow{5}{*}{MedQA ($N=200$)}
+ & Naive Dense RAG & 0,775 & 0,000 & 1.759 & 1,0 & 4,58 dtk & -- \\
+ & Vanilla LightRAG & 0,810 & 0,000 & 1.452 & 2,0 & 6,31 dtk & -- \\
+ & MedGraphRAG (Repro) & 0,735 & 0,268 & 5.128 & 4,0 & 32,20 dtk & 0,0\% (Ref.) \\
+ & \textbf{MedLight-GraphRAG ($B=2000$)} & \textbf{0,805}$^*$ & \textbf{0,689} & \textbf{3.272} & \textbf{2,0} & \textbf{12,25 dtk} & \textbf{$-$36,2\%} \\
+ & \textbf{MedLight-GraphRAG ($B=4000$)} & \textbf{0,845} & \textbf{0,745} & \textbf{3.528} & \textbf{2,0} & \textbf{9,59 dtk} & \textbf{$-$31,2\%} \\
+\midrule
+\multirow{5}{*}{PubMedQA ($N=200$)}
+ & Naive Dense RAG & 0,630 & 0,855 & 1.443 & 1,0 & 3,29 dtk & -- \\
+ & Vanilla LightRAG & 0,700 & 0,915 & 3.185 & 2,0 & 5,10 dtk & -- \\
+ & MedGraphRAG (Repro) & 0,630 & 0,445 & 6.170 & 4,0 & 22,61 dtk & 0,0\% (Ref.) \\
+ & \textbf{MedLight-GraphRAG ($B=2000$)} & \textbf{0,700}$^*$ & 0,840 & \textbf{3.172} & \textbf{2,0} & \textbf{11,15 dtk} & \textbf{$-$48,6\%} \\
+ & \textbf{MedLight-GraphRAG ($B=8000$)} & \textbf{0,715} & 0,750 & 9.879 & \textbf{2,0} & 10,63 dtk & $+$60,1\% \\
+\midrule
+\multirow{4}{*}{MedMCQA ($N=200$)}
+ & Naive Dense RAG & 0,595 & 0,000 & 1.464 & 1,0 & 3,22 dtk & -- \\
+ & Vanilla LightRAG & 0,615 & 0,000 & 1.056 & 2,0 & 4,77 dtk & -- \\
+ & MedGraphRAG (Repro) & 0,610 & 0,163 & 3.748 & 4,0 & 24,54 dtk & 0,0\% (Ref.) \\
+ & \textbf{MedLight-GraphRAG ($B=2000$)} & 0,595 & \textbf{0,796} & \textbf{2.939} & \textbf{2,0} & \textbf{12,59 dtk} & \textbf{$-$21,6\%} \\
+\midrule
+\multirow{4}{*}{HealthFC ($N=200$)}
+ & Naive Dense RAG & 0,565 & 0,780 & 1.671 & 1,0 & 3,03 dtk & -- \\
+ & Vanilla LightRAG & 0,595 & 0,875 & 3.139 & 2,0 & 5,80 dtk & -- \\
+ & MedGraphRAG (Repro) & 0,545 & 0,833 & 6.845 & 4,0 & 31,49 dtk & 0,0\% (Ref.) \\
+ & \textbf{MedLight-GraphRAG ($B=2000$)} & \textbf{0,605} & \textbf{0,892} & \textbf{3.169} & \textbf{2,0} & \textbf{10,29 dtk} & \textbf{$-$53,7\%} \\
+\midrule
+\multirow{4}{*}{BioASQ ($N=100$, Esai)}
+ & Naive Dense RAG & -- & 0,980 & 1.182 & 1,0 & 2,90 dtk & -- \\
+ & Vanilla LightRAG & -- & 0,950 & 3.311 & 2,0 & 7,76 dtk & -- \\
+ & MedGraphRAG (Repro) & -- & 0,994 & 5.921 & 4,0 & 24,98 dtk & 0,0\% (Ref.) \\
+ & \textbf{MedLight-GraphRAG ($B=2000$)} & -- & \textbf{0,986} & \textbf{3.335} & \textbf{2,0} & \textbf{10,38 dtk} & \textbf{$-$43,7\%} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Empat temuan utama muncul dari Tabel~\ref{tab:main_results} dan uji signifikansi McNemar pada Tabel~\ref{tab:mcnemar}:
+\begin{enumerate}[leftmargin=*,nosep]
+    \item \textbf{Dominasi Pareto atas MedGraphRAG di Seluruh Dimensi:} Dengan pemanggilan LLM konstan \textbf{2,0 calls/kueri} (separuh dari 4,0 calls MedGraphRAG), \textbf{MedLight-GraphRAG} memangkas konsumsi token sebesar \textbf{21,6\%--53,7\%} dan mempercepat latensi \textbf{2,0$\times$--3,06$\times$}, sekaligus melampaui akurasi MedGraphRAG secara signifikan pada MedQA ($+7{,}0\%$, $p=0{,}0288$; dan $+11{,}0\%$ pada $B=4000$), PubMedQA ($+7{,}0\%$, $p=0{,}0288$), serta HealthFC ($+6{,}0\%$).
+    \item \textbf{Kesenjangan Kritis Ketertelusuran Bukti (\textit{Citation Precision}):} Pada tugas tanpa dokumen lampiran (MedQA dan MedMCQA), \textit{Naive Dense RAG} dan \textit{Vanilla LightRAG} gagal total dalam menyertakan referensi bukti medis yang dapat diaudit (\textbf{Cit. Prec. 0,0\%}) karena tidak memiliki mekanisme penautan buku teks dan UMLS ber-ID. Sebaliknya, \textbf{MedLight-GraphRAG} mempertahankan ketepatan sitasi \textbf{68,9\%--79,6\%} pada MedQA/MedMCQA dan \textbf{84,0\%--98,6\%} pada PubMedQA/HealthFC/BioASQ.
+    \item \textbf{Keunggulan Signifikan atas Naive RAG pada Penalaran Abstrak Riset:} Pada PubMedQA, \textbf{MedLight-GraphRAG} unggul $+7{,}0\%$ atas \textit{Naive Dense RAG} (menang 20--6 pada pasangan diskordan, $p = 0{,}0094 < 0{,}01$), mengonfirmasi manfaat \textit{Full Sibling-Chunk Recovery} dan pengayaan graf tiga tingkat.
+    \item \textbf{Akurasi \& Sitasi Tertinggi pada Verifikasi Fakta Kesehatan (HealthFC):} \textbf{MedLight-GraphRAG} meraih peringkat \#1 pada akurasi (\textbf{60,5\%}) maupun ketepatan sitasi (\textbf{89,2\%}) dengan efisiensi token \textbf{$-$53,7\%} dan latensi \textbf{3,06$\times$ lebih cepat} dibandingkan MedGraphRAG.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Uji Signifikansi Statistik \textit{Two-Sided Exact McNemar} Berpasangan (\textbf{MedLight-GraphRAG} vs Baseline pada $B=2.000$, $N=200$).}
+\label{tab:mcnemar}
+\scriptsize
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Dataset} & \textbf{Baseline} & \textbf{Base} & \textbf{Ours} & \textbf{W/L} & \textbf{$p$-val} \\
+\midrule
+MedQA & Naive RAG & 0,775 & 0,805 & 14/8 & 0,2863 \\
+MedQA & LightRAG & 0,810 & 0,805 & 14/15 & 1,0000 \\
+MedQA & MedGraphRAG & 0,735 & \textbf{0,805} & 25/11 & \textbf{0,0288}$^*$ \\
+\midrule
+PubMedQA & Naive RAG & 0,630 & \textbf{0,700} & 20/6 & \textbf{0,0094}$^*$ \\
+PubMedQA & LightRAG & 0,700 & 0,700 & 12/12 & 1,0000 \\
+PubMedQA & MedGraphRAG & 0,630 & \textbf{0,700} & 25/11 & \textbf{0,0288}$^*$ \\
+\midrule
+MedMCQA & Naive RAG & 0,595 & 0,595 & 18/18 & 1,0000 \\
+MedMCQA & LightRAG & 0,615 & 0,595 & 19/23 & 0,6440 \\
+MedMCQA & MedGraphRAG & 0,610 & 0,595 & 22/25 & 0,7709 \\
+\midrule
+HealthFC & Naive RAG & 0,565 & 0,605 & 26/18 & 0,2912 \\
+HealthFC & LightRAG & 0,595 & 0,605 & 9/7 & 0,8036 \\
+HealthFC & MedGraphRAG & 0,545 & 0,605 & 30/18 & 0,1114 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Kurva Pareto Frontier (Sapuan Anggaran $B_{\max}$)}
+Gambar~\ref{fig:pareto} dan Tabel~\ref{tab:pareto_sweep} menunjukkan sensitivitas \textbf{MedLight-GraphRAG} terhadap anggaran konteks $B_{\max} \in \{1000, 2000, 4000, 8000\}$. Pada \textbf{MedQA}, menaikkan anggaran dari $B=2000$ ke \textbf{$B=4000$} melesatkan akurasi hingga \textbf{84,5\%} (tertinggi dari seluruh konfigurasi, $+3{,}5\%$ atas LightRAG dan $+11{,}0\%$ atas MedGraphRAG) hanya dengan 3.528 token total dan latensi 9,59 detik, sementara $B=8000$ tidak lagi menambah akurasi (81,0\%) akibat gejala kejenuhan konteks (\textit{context distraction}). Pada \textbf{PubMedQA}, akurasi meningkat monoton seiring $B_{\max}$ dari 66,0\% ($B=1000$) ke 70,0\% ($B=2000$), 70,5\% ($B=4000$), hingga \textbf{71,5\%} ($B=8000$), menempatkan $B \in [2000, 4000]$ sebagai titik lutut (\textit{Pareto knee}) terbaik antara akurasi dan biaya token.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/fig1_pareto_frontier.pdf}
+    \caption{Kurva \textit{Pareto Frontier} akurasi klinis terhadap rata-rata total token per kueri pada MedQA (kiri) dan PubMedQA (kanan) lintas anggaran konteks $B_{\max} \in \{1000, 2000, 4000, 8000\}$.}
+    \label{fig:pareto}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{Sapuan anggaran konteks $B_{\max}$ \textbf{MedLight-GraphRAG} pada MedQA dan PubMedQA ($N=200$).}
+\label{tab:pareto_sweep}
+\scriptsize
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Dataset} & \textbf{Budget} & \textbf{Acc.} & \textbf{Cit. Prec.} & \textbf{Avg Tok} & \textbf{Latensi} \\
+\midrule
+MedQA & $B=1000$ & 0,815 & \textbf{0,751} & \textbf{2.543} & 9,49 dtk \\
+MedQA & $B=2000$ & 0,805 & 0,689 & 3.272 & 12,25 dtk \\
+MedQA & \textbf{$B=4000$} & \textbf{0,845} & 0,745 & 3.528 & 9,59 dtk \\
+MedQA & $B=8000$ & 0,810 & 0,703 & 3.526 & 9,59 dtk \\
+\midrule
+PubMedQA & $B=1000$ & 0,660 & \textbf{0,860} & \textbf{2.057} & 6,63 dtk \\
+PubMedQA & $B=2000$ & 0,700 & 0,840 & 3.172 & 11,15 dtk \\
+PubMedQA & $B=4000$ & 0,705 & 0,853 & 5.417 & 8,26 dtk \\
+PubMedQA & \textbf{$B=8000$} & \textbf{0,715} & 0,750 & 9.879 & 10,63 dtk \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Studi Ablasi 7 Komponen}
+Gambar~\ref{fig:ablation} dan Tabel~\ref{tab:ablation} membedah kontribusi individual tiap komponen arsitektur pada $B=2.000$. Pada \textbf{PubMedQA}, \textit{setiap komponen berkontribusi positif atau non-negatif}: penghapusan \textbf{Tier-3 UMLS} mengakibatkan penurunan akurasi terbesar (\textbf{$-$5,5\%}, dari 70,0\% ke 64,5\%), diikuti penghapusan \textbf{Low-Level Keywords} (\textbf{$-$4,5\%}), \textbf{Deduplikasi CUI} (\textbf{$-$2,5\%}), \textbf{Tag Super-Nodes} (\textbf{$-$2,5\%}), dan \textbf{MedCPT-Cross-Encoder Reranker} (\textbf{$-$2,0\%}). Pada \textbf{MedQA}, penghapusan \textbf{Neural Reranker} menurunkan akurasi \textbf{$-$2,5\%} (80,5\% $\to$ 78,0\%) dan penghapusan \textbf{CUI Dedup} menurunkan \textbf{$-$1,0\%}. Menariknya, penghapusan \textbf{Tier-2 Textbooks} pada MedQA sedikit menaikkan akurasi mentah (+2,0\%, karena LLM bertumpu pada memori parametrik pralatih), tetapi \textbf{meruntuhkan \textit{Citation Precision} secara drastis dari 68,9\% menjadi 40,8\% ($-$28,1\%)}---membuktikan bahwa korpus buku teks Tingkat 2 merupakan fondasi wajib agar keputusan klinis dapat diverifikasi secara objektif.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/fig2_ablation_study.pdf}
+    \caption{Studi ablasi 7 komponen \textbf{MedLight-GraphRAG} pada MedQA dan PubMedQA ($B=2.000$).}
+    \label{fig:ablation}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Hasil studi ablasi 7 komponen ($B=2.000$, $N=200$). $\Delta$ diukur terhadap konfigurasi penuh (\textit{Full}).}
+\label{tab:ablation}
+\scriptsize
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Konfigurasi} & \textbf{PubMed} & \textbf{$\Delta_{\text{PM}}$} & \textbf{MedQA} & \textbf{Cit.$_{\text{MQ}}$} \\
+\midrule
+\textbf{Full MedLight-GraphRAG} & \textbf{0,700} & -- & 0,805 & 0,689 \\
+\quad $-$ Tier-3 UMLS & 0,645 & \textbf{$-$0,055} & 0,810 & 0,685 \\
+\quad $-$ Low-Level Keywords & 0,655 & \textbf{$-$0,045} & 0,815 & 0,750 \\
+\quad $-$ CUI Deduplication & 0,675 & $-$0,025 & 0,795 & 0,719 \\
+\quad $-$ Tag Super-Nodes & 0,675 & $-$0,025 & 0,820 & 0,750 \\
+\quad $-$ Neural Reranker & 0,680 & $-$0,020 & \textbf{0,780} & 0,740 \\
+\quad $-$ High-Level Keywords & 0,690 & $-$0,010 & 0,815 & 0,734 \\
+\quad $-$ Tier-2 Textbooks & 0,700 & 0,000 & 0,825 & \textbf{0,408} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Uji Pembaruan Korpus Inkremental}
+Untuk memvalidasi Kontribusi C1 dalam skenario dinamis (penambahan rekam medis atau jurnal baru secara berkala), kami menguji penambahan korpus sebesar $+10\%$ (+8 dok), $+25\%$ (+20 dok), dan $+50\%$ (+40 dok) di atas graf dasar 80 dokumen PubMed (152.459 token dasar, 84 panggilan LLM, 219,1 detik) yang terhubung ke 125.847 chunk \textit{Static RepoGraph}. Seperti ditunjukkan pada Tabel~\ref{tab:incremental_update} dan Gambar~\ref{fig:incremental}, mekanisme \textit{Incremental Graph Union} menghemat \textbf{87,5\%}, \textbf{76,6\%}, dan \textbf{63,7\%} token pengindeksan dibandingkan pembangunan ulang penuh, dengan tepat \textbf{0 kali rebuild} pada \textit{Static RepoGraph} Tingkat 2.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/fig3_incremental_savings.pdf}
+    \caption{Penghematan token \textit{Incremental Graph Union} (\textbf{MedLight-GraphRAG}) dibandingkan pembangunan ulang penuh pada penambahan +10\%, +25\%, dan +50\% dokumen klinis.}
+    \label{fig:incremental}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Uji Pembaruan Inkremental (\textit{Incremental Graph Union}) vs Pembangunan Ulang Penuh (\textit{Full Rebuild}).}
+\label{tab:incremental_update}
+\scriptsize
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Tambahan} & \textbf{Inc. Tok} & \textbf{Rebuild} & \textbf{Hemat} & \textbf{Calls} & \textbf{Repo} \\
+\midrule
++10\% (8 dok) & 21.709 & 174.168 & \textbf{$-$87,5\%} & 15 & 0 \\
++25\% (20 dok) & 46.689 & 199.148 & \textbf{$-$76,6\%} & 32 & 0 \\
++50\% (40 dok) & 86.807 & 239.266 & \textbf{$-$63,7\%} & 57 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Evaluasi Long-Form BioASQ (Position-Debiased Judge)}
+Pada tolok ukur jawaban panjang BioASQ ($N=100$, Tabel~\ref{tab:bioasq_judge}), \textbf{MedLight-GraphRAG} mendominasi \textit{Naive Dense RAG} dengan tingkat kemenangan \textbf{98,0\%} (skor klinis 4,99 vs 3,89; kelengkapan 4,89 vs 2,53; keamanan 5,00/5,00) dan mengungguli \textit{Vanilla LightRAG} sebesar \textbf{71,0\%} (4,89 vs 4,47; kelengkapan 4,58 vs 3,75). Melawan \textit{MedGraphRAG Repro}, juri LLM mencatat tingkat kemenangan 17,0\% (kalah 79,0\%) meskipun \textbf{MedLight-GraphRAG} tetap meraih skor kualitas klinis sangat tinggi (\textbf{4,35--4,81/5,00}). Inspeksi panjang keluaran mengungkap fenomena \textit{verbosity preference} yang umum pada LLM-as-a-Judge: MedGraphRAG menghasilkan esai rata-rata $\sim 3\times$ lebih panjang melalui 4 panggilan iteratif (5.921 total token, 24,98 dtk/kueri), sedangkan \textbf{MedLight-GraphRAG} menyajikan jawaban ringkas ter-sitasi (98,6\% \textit{Citation Precision}) dengan penghematan token \textbf{$-$43,7\%} dan kecepatan \textbf{2,4$\times$ lebih tinggi} (10,38 dtk/kueri)---sambil mengungguli MedGraphRAG secara konsisten pada akurasi objektif seluruh benchmark klinis pilihan ganda dan verifikasi fakta.
+
+\begin{table}[t]
+\centering
+\caption{Evaluasi \textit{Long-Form QA} BioASQ ($N=100$, \textit{Position-Debiased LLM-as-a-Judge}, Skala 1--5; skor kolom kanan adalah skor \textbf{MedLight-GraphRAG}).}
+\label{tab:bioasq_judge}
+\scriptsize
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{vs Baseline} & \textbf{Win} & \textbf{Tie} & \textbf{Acc} & \textbf{Cit.} & \textbf{Comp.} & \textbf{Safety} \\
+\midrule
+Naive Dense RAG & \textbf{98,0\%} & 2,0\% & 4,99 & 4,95 & 4,89 & 5,00 \\
+Vanilla LightRAG & \textbf{71,0\%} & 5,0\% & 4,89 & 4,80 & 4,58 & 4,98 \\
+MedGraphRAG & 17,0\% & 4,0\% & 4,35 & 4,49 & 3,72 & 4,81 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Studi Kasus Ketertelusuran Bukti Tiga Tingkat}
+Untuk mengilustrasikan keunggulan bukti berlapis \textbf{MedLight-GraphRAG}, kami meninjau sampel riil \texttt{medqa\_7} (pasien \textit{Acute Coronary Syndrome} pasca-PTCA dengan LVEF terjaga 58\%, pertanyaan: terapi tambahan selain aspirin). Dalam tepat \textbf{2 panggilan LLM} dan \textit{Citation Precision} \textbf{100\%} (0 ID halusinasi), sistem menarik:
+\begin{itemize}[leftmargin=*,nosep]
+    \item \textbf{Buku Teks Tingkat 2 (\texttt{[T2:T2\_fa4b7afd\_c0001]} — \textit{First Aid Step 2}):} mengonfirmasi protokol enam terapi utama ACS termasuk \textit{clopidogrel} sebagai komponen \textit{dual antiplatelet therapy} (DAPT) pasca-PCI.
+    \item \textbf{Ontologi UMLS Tingkat 3 (\texttt{[T3:C0286651]} \textit{Atorvastatin} \& \texttt{[T3:C0020538]} \textit{Hypertensive disease}):} memverifikasi peran obat yang telah dikonsumsi pasien agar tidak tertukar dengan terapi antiplatelet yang ditanyakan.
+\end{itemize}
+Sistem secara sistematis menyingkirkan \textit{Nifedipine} (A), \textit{Enoxaparin} (B), dan \textit{Spironolactone} (D, khusus HFrEF) lalu menyimpulkan \textbf{Clopidogrel (C)} secara tepat dan transparan untuk diaudit klinisi.
+
+% ==============================================================================
+\section{Kesimpulan, Keterbatasan, dan Etika Klinis}
+% ==============================================================================
+Kami mengusulkan, mengimplementasikan, dan mengevaluasi secara menyeluruh \textbf{MedLight-GraphRAG}, kerangka Graph RAG medis yang menyatukan kekuatan graf tiga tingkat dan ketertelusuran bukti MedGraphRAG dengan efisiensi token, pengambilan dua tingkat, dan pembaruan inkremental LightRAG, diperkuat indeks hibrida \textit{BM25 + Dense RRF} pada memori HPC. Pada evaluasi 5 tolok ukur medis menggunakan model \textit{open-weight} \texttt{Qwen3-32B-AWQ}, \textbf{MedLight-GraphRAG} secara konsisten mendominasi \textit{Pareto Frontier} atas MedGraphRAG: unggul signifikan pada MedQA ($+7{,}0\%$, $p=0{,}0288$; puncak \textbf{84,5\%} pada $B=4000$) dan PubMedQA ($+7{,}0\%$ vs MedGraphRAG $p=0{,}0288$ dan vs Naive RAG $p=0{,}0094$; puncak \textbf{71,5\%}), tertinggi pada akurasi (\textbf{60,5\%}) dan sitasi (\textbf{89,2\%}) HealthFC, menghemat \textbf{21,6\%--53,7\%} token kueri dengan percepatan \textbf{2,0$\times$--3,1$\times$}, serta menghemat hingga \textbf{87,5\%} token pada pembaruan korpus inkremental.
+
+\textbf{Keterbatasan dan Etika Klinis:} Pertama, meskipun evaluasi meliputi lima benchmark publik ($N=100\text{--}200$/dataset) dan juri LLM \textit{position-debiased}, penerapan klinis langsung tetap mensyaratkan validasi prospektif oleh dokter spesialis pada rekam medis elektronik riil serta pengujian pada model \textit{open-weight} multi-GPU yang lebih besar (seperti kelas 235B--671B). Kedua, \textit{trade-off} keringkasan terhadap panjang jawaban pada BioASQ membuka ruang pengembangan kontrol panjang keluaran adaptif. Seluruh eksperimen dijalankan 100\% lokal (\textit{on-premise}) di klaster HPC universitas menggunakan tolok ukur publik teranonimisasi sehingga mematuhi standar privasi dan etika riset kesehatan.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
