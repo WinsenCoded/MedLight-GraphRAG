@@ -30,16 +30,23 @@ export OPENBLAS_NUM_THREADS=4
 
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 
-if [[ ! -d ".venv_gpu_cmp" ]]; then
-    echo "[$(date)] Creating isolated .venv_gpu_cmp (PyTorch cu121 compatible with V100 CUDA 12.3 & A100 CUDA 13.0)..."
+if [[ ! -d ".venv_gpu_cmp" ]] || ! .venv_gpu_cmp/bin/python -c "import torch, tenacity; assert torch.__version__.startswith('2.5.1') and torch.cuda.is_available()" 2>/dev/null; then
+    echo "[$(date)] Building clean isolated .venv_gpu_cmp (PyTorch 2.5.1+cu121 + tenacity for V100 CUDA 12.3 & A100 CUDA 13.0)..."
+    rm -rf .venv_gpu_cmp
     ~/.local/bin/uv venv .venv_gpu_cmp --python 3.11
     source .venv_gpu_cmp/bin/activate
-    ~/.local/bin/uv pip install --index-url https://download.pytorch.org/whl/cu121 torch==2.5.1 torchvision==0.20.1
+    ~/.local/bin/uv pip install \
+        --extra-index-url https://download.pytorch.org/whl/cu121 \
+        --index-strategy unsafe-best-match \
+        torch==2.5.1+cu121 torchvision==0.20.1+cu121 \
+        "transformers>=4.51,<5.0" "sentence-transformers>=3.0,<5.0" accelerate \
+        faiss-cpu pydantic pyyaml httpx tiktoken networkx numpy scipy pandas openai python-dotenv tenacity
     ~/.local/bin/uv pip install --no-deps -e .
-    ~/.local/bin/uv pip install transformers accelerate sentence-transformers faiss-cpu pydantic pyyaml httpx tiktoken networkx numpy scipy pandas openai python-dotenv
 else
     source .venv_gpu_cmp/bin/activate
 fi
+
+python -c "import torch, tenacity, transformers; assert torch.cuda.is_available(); print('Verified:', torch.__version__, torch.cuda.get_device_name(0), 'transformers', transformers.__version__)"
 
 echo "[$(date)] Running MedLight-GraphRAG GPU Benchmark on mahoni01 (Tesla V100-PCIE-32GB)..."
 python scripts/benchmark_gpu_comparison.py \
