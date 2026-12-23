@@ -1,0 +1,95 @@
+{
+  "run_tag": "lightrag_vanilla_mmlu_med_none_B2000_full_v15_t2exp",
+  "model": "Qwen/Qwen3-32B-AWQ",
+  "system": "lightrag_vanilla",
+  "dataset": "mmlu_med",
+  "ablation": "none",
+  "token_budget": 2000,
+  "indexing_telemetry": {
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0,
+    "cached_tokens": 0,
+    "llm_calls": 0,
+    "embedding_calls": 1,
+    "reranker_calls": 0,
+    "latency_ms": 375.8883345872164
+  },
+  "query_metrics": {
+    "n_samples": 1089,
+    "accuracy": 0.8871,
+    "mean_citation_precision": 0.0,
+    "mean_prompt_tokens": 916.43,
+    "mean_completion_tokens": 250.85,
+    "mean_total_tokens": 1167.28,
+    "mean_llm_calls": 2.0,
+    "mean_latency_ms": 4600.89,
+    "p95_latency_ms": 7354.82,
+    "accuracy_per_1k_tokens": 0.7599
+  },
+  "full_telemetry_summary": {
+    "run_name": "lightrag_vanilla_mmlu_med_none_B2000_full_v15_t2exp",
+    "totals": {
+      "prompt_tokens": 997996,
+      "completion_tokens": 273177,
+      "total_tokens": 1271173,
+      "cached_tokens": 0,
+      "llm_calls": 2178,
+      "embedding_calls": 1090,
+      "reranker_calls": 0,
+      "umls_api_calls": 0,
+      "umls_cache_hits": 0,
+      "total_latency_ms": 5008954.38
+    },
+    "by_phase": {
+      "indexing_embed": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 1,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 375.8883345872164
+      },
+      "query_keywords": {
+        "prompt_tokens": 420590,
+        "completion_tokens": 86652,
+        "total_tokens": 507242,
+        "cached_tokens": 0,
+        "llm_calls": 1089,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 1580228.3712215722
+      },
+      "query_embed": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cached_tokens": 0,
+        "llm_calls": 0,
+        "embedding_calls": 1089,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 50060.61658915132
+      },
+      "query_synthesis": {
+        "prompt_tokens": 577406,
+        "completion_tokens": 186525,
+        "total_tokens": 763931,
+        "cached_tokens": 0,
+        "llm_calls": 1089,
+        "embedding_calls": 0,
+        "reranker_calls": 0,
+        "umls_api_calls": 0,
+        "umls_cache_hits": 0,
+        "latency_ms": 3378289.504393004
+      }
+    }
+  }
+}

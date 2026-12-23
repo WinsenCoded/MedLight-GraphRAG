@@ -1,0 +1,142 @@
+{
+  "static_tier2_repograph": {
+    "total_chunks": 551349,
+    "medrag_textbooks_chunks": 125847,
+    "statpearls_chunks": 425502,
+    "embedding_models": [
+      "ncbi/MedCPT-Article-Encoder",
+      "cambridgeltl/SapBERT-from-PubMedBERT-fulltext"
+    ],
+    "reranker": "ncbi/MedCPT-Cross-Encoder"
+  },
+  "persisted_graphs": [
+    {
+      "graph_name": "triple_healthfc_full_cui",
+      "tier1_chunks": 4830,
+      "raw_entity_mentions": 8351,
+      "unique_entities_after_cui_dedup": 3852,
+      "cui_anchored_entities": 2222,
+      "clinical_relations": 4851,
+      "tier3_umls_concepts": 3245,
+      "total_edges": 40812,
+      "repo_graph_build_count": 1,
+      "top_edge_types": {
+        "CONTAINS_ENTITY": 7679,
+        "MENTIONED_IN": 7679,
+        "HAS_ENTITY": 4958,
+        "TAGGED_AS": 4958,
+        "HAS_META_CHUNK": 4564,
+        "GROUNDED_TO_UMLS": 3302,
+        "UMLS_INSTANCE": 3302,
+        "associated_with": 259,
+        "causes": 142,
+        "related_to": 58,
+        "includes": 58,
+        "requires": 51,
+        "affects": 46,
+        "treats": 46,
+        "supports": 45
+      },
+      "clinical_tag_distribution": {
+        "Patient_History_and_Risk_Factors": 1669,
+        "Diagnostic_Workup_and_Labs": 423,
+        "Pharmacotherapy_and_Dosage": 345,
+        "Prognosis_and_Followup": 313,
+        "Pathophysiology_and_Etiology": 283,
+        "Symptoms_and_Signs": 237,
+        "Differential_Diagnosis": 139,
+        "Surgical_and_Procedural_Therapy": 112,
+        "Health_Outcome_or_Metric": 97,
+        "Contraindications_and_Adverse_Effects": 75,
+        "Clinical_Intervention_or_Study": 70,
+        "Therapeutic_Procedure": 39,
+        "Biomedical_Process_or_Organism": 34,
+        "Disease_or_Syndrome": 3,
+        "Sign_or_Symptom": 3,
+        "Patient_Demographic": 3,
+        "Patient_History_and_Risk_Factor": 3,
+        "Public_Health_Intervention": 1,
+        "Diagnostic_Procedure": 1,
+        "Etiology_and_Pathophysiology": 1,
+        "Epidemiology_and_Public_Health": 1
+      }
+    },
+    {
+      "graph_name": "triple_pubmedqa_full_cui",
+      "tier1_chunks": 1034,
+      "raw_entity_mentions": 422,
+      "unique_entities_after_cui_dedup": 236,
+      "cui_anchored_entities": 156,
+      "clinical_relations": 177,
+      "tier3_umls_concepts": 195,
+      "total_edges": 1733,
+      "repo_graph_build_count": 1,
+      "top_edge_types": {
+        "HAS_ENTITY": 261,
+        "TAGGED_AS": 261,
+        "CONTAINS_ENTITY": 249,
+        "MENTIONED_IN": 249,
+        "GROUNDED_TO_UMLS": 195,
+        "UMLS_INSTANCE": 195,
+        "HAS_META_CHUNK": 155,
+        "associated_with": 24,
+        "assesses": 6,
+        "measures": 4,
+        "predicts": 4,
+        "influences": 4,
+        "analyzes": 4,
+        "reduces": 4,
+        "diagnosed_by": 4
+      },
+      "clinical_tag_distribution": {
+        "Patient_History_and_Risk_Factors": 79,
+        "Diagnostic_Workup_and_Labs": 56,
+        "Prognosis_and_Followup": 30,
+        "Differential_Diagnosis": 17,
+        "Pharmacotherapy_and_Dosage": 14,
+        "Surgical_and_Procedural_Therapy": 12,
+        "Pathophysiology_and_Etiology": 11,
+        "Health_Outcome_or_Metric": 11,
+        "Clinical_Intervention_or_Study": 3,
+        "Symptoms_and_Signs": 2,
+        "Therapeutic_Procedure": 1
+      }
+    },
+    {
+      "graph_name": "triple_bioasq_pilot_cui",
+      "tier1_chunks": 168,
+      "raw_entity_mentions": 63,
+      "unique_entities_after_cui_dedup": 23,
+      "cui_anchored_entities": 17,
+      "clinical_relations": 30,
+      "tier3_umls_concepts": 33,
+      "total_edges": 378,
+      "repo_graph_build_count": 1,
+      "top_edge_types": {
+        "CONTAINS_ENTITY": 84,
+        "MENTIONED_IN": 84,
+        "HAS_META_CHUNK": 61,
+        "GROUNDED_TO_UMLS": 33,
+        "UMLS_INSTANCE": 33,
+        "HAS_ENTITY": 30,
+        "TAGGED_AS": 30,
+        "reduces": 2,
+        "associated_with": 1,
+        "undergoing_development_for": 1,
+        "compared_with": 1,
+        "funded_by": 1,
+        "affected_by": 1,
+        "inhibits": 1,
+        "has_pharmacokinetic_profile": 1
+      },
+      "clinical_tag_distribution": {
+        "Pathophysiology_and_Etiology": 8,
+        "Pharmacotherapy_and_Dosage": 5,
+        "Differential_Diagnosis": 3,
+        "Patient_History_and_Risk_Factors": 3,
+        "Diagnostic_Workup_and_Labs": 3,
+        "Symptoms_and_Signs": 1
+      }
+    }
+  ]
+}
