@@ -9,11 +9,21 @@ Kerangka ini menggabungkan keunggulan terbaik dari dua penelitian utama (*the be
 
 ---
 
-## Arsitektur Sistem & Pemetaan Graf Nyata
+## Alur Kerja Sistem
 
-| Alur Kerja Sistem | Contoh Subgraf Klinis 3-Tingkat Nyata (*Alzheimer's Disease*) |
-| :---: | :---: |
-| ![Alur MedLight-GraphRAG](docs/alur_diagram_medlight.png) | ![Pemetaan Graf Nyata](docs/graph_map_labeled_clinical_network.png) |
+<p align="center">
+  <img src="docs/alur_diagram_vertikal_medlight.png" alt="Alur Kerja Sistem MedLight-GraphRAG" width="680" />
+</p>
+
+---
+
+## Pemetaan Graf Pengetahuan Nyata (3-Tingkat)
+
+Contoh subgraf klinis multi-hop nyata (**Alzheimer's Disease — `E:C0002395`**) yang diekstrak langsung dari `Light-TripleGraph`, menghubungkan **Tier-0 Clinical Tags**, **Tier-1 Entitas & Relasi Klinis**, **Tier-2 Buku Teks & StatPearls**, dan **Tier-3 Live UMLS CUI**:
+
+<p align="center">
+  <img src="docs/graph_map_labeled_clinical_network.png" alt="Pemetaan Graf Pengetahuan 3-Tingkat MedLight-GraphRAG" width="900" />
+</p>
 
 > **Explorer Graf Interaktif (100% Offline):** Unduh dan buka [`docs/graph_map_interactive.html`](docs/graph_map_interactive.html) di browser untuk menjelajahi node, kode UMLS CUI, relasi klinis, dan referensi Tier-2 secara langsung.
 
@@ -51,11 +61,17 @@ Kerangka ini menggabungkan keunggulan terbaik dari dua penelitian utama (*the be
 | **PubMedQA Full** *(N=1.000)* | 52,90% | 70,10% | 69,30% *(Cit 41,8%)* | **67,60%** *(Cit **99,4%** ★)* | **−49,8% tok, 1,85× cepat** |
 | **MMLU-Med Full** *(N=1.089)* | 84,66% *(Cit 0%)* | 88,71% *(Cit 0%)* | 86,87% *(Cit 24,4%)* | **85,95%** *(Cit **92,5%** ★)* | **−25,1% tok, 1,95× cepat** |
 
-### 3. Studi Ablasi 7 Komponen & Efisiensi Pembaruan Inkremental
+### 3. Studi Ablasi 7 Komponen (Akurasi & Presisi Sitasi)
 
-| Studi Ablasi (Akurasi & Presisi Sitasi) | Penghematan Token Pembaruan Inkremental (`0× Rebuild`) |
-| :---: | :---: |
-| ![Studi Ablasi 7 Komponen](paper/figures/fig2_ablation_study.png) | ![Efisiensi Pembaruan Inkremental](paper/figures/fig3_incremental_savings.png) |
+<p align="center">
+  <img src="paper/figures/fig2_ablation_study.png" alt="Studi Ablasi 7 Komponen MedLight-GraphRAG" width="880" />
+</p>
+
+### 4. Efisiensi Pembaruan Korpus Inkremental (`0× Rebuild`)
+
+<p align="center">
+  <img src="paper/figures/fig3_incremental_savings.png" alt="Efisiensi Pembaruan Korpus Inkremental" width="680" />
+</p>
 
 ---
 
