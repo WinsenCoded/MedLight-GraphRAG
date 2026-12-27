@@ -104,11 +104,11 @@ class LightTripleGraph:
 
         # Dual-Level + Hierarchical + Tier-1 Chunk (LightRAG Mix Mode) Vector Indices
         dim = embedder.dimension
-        self.entity_index = InMemoryVectorIndex(dim)
-        self.relation_index = InMemoryVectorIndex(dim)
-        self.tier1_index = InMemoryVectorIndex(dim)
-        self.tier2_index = InMemoryVectorIndex(dim)
-        self.tag_index = InMemoryVectorIndex(dim)
+        self.entity_index = InMemoryVectorIndex(dim, language=self.language)
+        self.relation_index = InMemoryVectorIndex(dim, language=self.language)
+        self.tier1_index = InMemoryVectorIndex(dim, language=self.language)
+        self.tier2_index = InMemoryVectorIndex(dim, language=self.language)
+        self.tag_index = InMemoryVectorIndex(dim, language=self.language)
 
         # Track Static RepoGraph version to prove incremental updates NEVER touch RepoGraph
         self.repo_graph_build_count: int = 0

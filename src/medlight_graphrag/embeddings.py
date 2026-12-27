@@ -200,3 +200,124 @@ class NeuralClinicalReranker:
         scores = self._model.predict(pairs, batch_size=self.batch_size, show_progress_bar=False)
         self.telemetry.record_reranker_call(phase, self.model_id, (time.perf_counter() - t0) * 1000.0, len(passages))
         return [float(s) for s in scores]
+
+
+class MultilingualClinicalEmbedder:
+    """
+    Phase-2 Native Multilingual Clinical Embedder (default: BAAI/bge-m3, 1024-dim).
+    Supports 100+ languages including Bahasa Indonesia & English natively in FP16/BF16 (~1.2 GiB VRAM),
+    enabling direct indexing & cross-lingual retrieval over Indonesian clinical documents (PNPK/FORNAS/rekam medis)
+    with 0 LLM tokens consumed.
+    """
+
+    def __init__(
+        self,
+        model_id: str = "BAAI/bge-m3",
+        device: str = "cuda",
+        batch_size: int = 64,
+        telemetry: TokenTelemetryMiddleware | None = None,
+    ) -> None:
+        import torch
+        from sentence_transformers import SentenceTransformer
+
+        self.model_id = model_id
+        self.batch_size = batch_size
+        self.telemetry = telemetry or TokenTelemetryMiddleware()
+        chosen_device = _select_device_with_vram_guard(device, min_free_gb=2.0)
+        if chosen_device == "cuda":
+            dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+            model_kwargs = {"torch_dtype": dtype}
+        else:
+            model_kwargs = {}
+
+        self._model = SentenceTransformer(
+            model_id,
+            device=chosen_device,
+            trust_remote_code=True,
+            model_kwargs=model_kwargs,
+        )
+        get_dim = getattr(self._model, "get_embedding_dimension", self._model.get_sentence_embedding_dimension)
+        self.dimension = int(get_dim())
+
+    def encode_documents(self, texts: list[str], phase: str = "indexing_embed") -> np.ndarray:
+        if not texts:
+            return np.zeros((0, self.dimension), dtype=np.float32)
+        t0 = time.perf_counter()
+        emb = self._model.encode(texts, batch_size=self.batch_size, show_progress_bar=False, convert_to_numpy=True)
+        out = _l2_normalize(np.asarray(emb, dtype=np.float32))
+        self.telemetry.record_embedding_call(phase, self.model_id, (time.perf_counter() - t0) * 1000.0, len(texts))
+        return out
+
+    def encode_queries(self, texts: list[str], phase: str = "query_embed") -> np.ndarray:
+        return self.encode_documents(texts, phase=phase)
+
+
+class MultilingualClinicalReranker:
+    """
+    Phase-2 Native Multilingual Cross-Encoder Reranker (default: BAAI/bge-reranker-v2-m3).
+    Scores Indonesian-Indonesian and Indonesian-English clinical query-passage pairs natively
+    in FP16/BF16 (~1.1 GiB VRAM) with 0 LLM tokens.
+    """
+
+    def __init__(
+        self,
+        model_id: str = "BAAI/bge-reranker-v2-m3",
+        device: str = "cuda",
+        batch_size: int = 32,
+        telemetry: TokenTelemetryMiddleware | None = None,
+    ) -> None:
+        import torch
+        from sentence_transformers import CrossEncoder
+
+        self.model_id = model_id
+        self.batch_size = batch_size
+        self.telemetry = telemetry or TokenTelemetryMiddleware()
+        chosen_device = _select_device_with_vram_guard(device, min_free_gb=2.0)
+        if chosen_device == "cuda":
+            dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+            automodel_args = {"torch_dtype": dtype}
+        else:
+            automodel_args = {}
+
+        try:
+            self._model = CrossEncoder(
+                model_id,
+                device=chosen_device,
+                trust_remote_code=True,
+                automodel_args=automodel_args,
+            )
+        except TypeError:
+            self._model = CrossEncoder(model_id, device=chosen_device, trust_remote_code=True)
+
+    def score_pairs(self, query: str, passages: list[str], phase: str = "query_rerank") -> list[float]:
+        if not passages:
+            return []
+        t0 = time.perf_counter()
+        pairs = [(query, p) for p in passages]
+        scores = self._model.predict(pairs, batch_size=self.batch_size, show_progress_bar=False)
+        self.telemetry.record_reranker_call(phase, self.model_id, (time.perf_counter() - t0) * 1000.0, len(passages))
+        return [float(s) for s in scores]
+
+
+def create_embedder_for_language(
+    language: str = "en",
+    device: str = "cuda",
+    telemetry: TokenTelemetryMiddleware | None = None,
+    multilingual_model_id: str = "BAAI/bge-m3",
+) -> BaseEmbedder:
+    """Factory selecting MedCPT+SapBERT for English ('en') and BAAI/bge-m3 for Indonesian ('id'/'multilingual')."""
+    if language in ("id", "multilingual"):
+        return MultilingualClinicalEmbedder(model_id=multilingual_model_id, device=device, telemetry=telemetry)
+    return EnsembleClinicalEmbedder(device=device, telemetry=telemetry)
+
+
+def create_reranker_for_language(
+    language: str = "en",
+    device: str = "cuda",
+    telemetry: TokenTelemetryMiddleware | None = None,
+    multilingual_model_id: str = "BAAI/bge-reranker-v2-m3",
+) -> BaseReranker:
+    """Factory selecting MedCPT-Cross-Encoder for English ('en') and bge-reranker-v2-m3 for Indonesian ('id'/'multilingual')."""
+    if language in ("id", "multilingual"):
+        return MultilingualClinicalReranker(model_id=multilingual_model_id, device=device, telemetry=telemetry)
+    return NeuralClinicalReranker(device=device, telemetry=telemetry)

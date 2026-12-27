@@ -33,11 +33,47 @@ _STOPWORDS = frozenset(
         "as", "it", "its", "which", "who", "whom", "can", "may", "not", "but", "if", "into",
     }
 )
+_ID_STOPWORDS = frozenset(
+    {
+        "yang", "dan", "di", "ke", "dari", "pada", "untuk", "dengan", "adalah", "merupakan",
+        "ini", "itu", "atau", "sebagai", "tersebut", "oleh", "dalam", "akan", "telah", "dapat",
+        "bisa", "juga", "sudah", "belum", "karena", "namun", "tetapi", "sehingga", "agar",
+        "bahwa", "antara", "saat", "bila", "jika", "apa", "apakah", "bagaimana", "mengapa",
+        "serta", "secara", "lebih", "paling", "sangat", "hanya", "masih", "harus", "perlu",
+    }
+)
 
 
-def tokenize_biomedical(text: str) -> list[str]:
-    """Tokenize preserving clinical codes (e.g. JAK2, IL-4, CYP2C19, ST-elevation, C0027051)."""
+def tokenize_biomedical(text: str, language: str = "en") -> list[str]:
+    """
+    Tokenize preserving clinical codes (e.g. JAK2, IL-4, CYP2C19, ST-elevation, C0027051).
+    When `language` is 'id' or 'auto', also filters Indonesian stopwords and deterministically
+    appends bilingual expansions for Indonesian clinical acronyms (DBD, HT, GGK, PPOK, TBC, etc.)
+    so BM25 matches both Indonesian and English clinical terminology with 0 LLM calls.
+    """
     tokens = [t.lower() for t in _BIOMED_TOKEN_RE.findall(text)]
+    if language in ("id", "auto"):
+        from medlight_graphrag.language import INDONESIAN_CLINICAL_ABBREVIATIONS, expand_indonesian_terms
+
+        stop = _STOPWORDS | _ID_STOPWORDS
+        filtered = [t for t in tokens if len(t) > 1 and t not in stop]
+        # Deterministic bilingual acronym expansion for Indonesian clinical BM25 (deduplicated so
+        # generic words like "disease" or "chronic" never overpower exact clinical terms)
+        extra_phrases: list[str] = []
+        for tok in list(filtered):
+            if tok in INDONESIAN_CLINICAL_ABBREVIATIONS:
+                id_full, en_full = INDONESIAN_CLINICAL_ABBREVIATIONS[tok]
+                extra_phrases.append(id_full)
+                extra_phrases.append(en_full)
+        extra_phrases.extend(expand_indonesian_terms(text))
+        seen_extra: set[str] = set(filtered)
+        for phrase in extra_phrases:
+            for et in _BIOMED_TOKEN_RE.findall(phrase.lower()):
+                if len(et) > 1 and et not in stop and et not in seen_extra:
+                    filtered.append(et)
+                    seen_extra.add(et)
+        return filtered
+
     return [t for t in tokens if len(t) > 1 and t not in _STOPWORDS]
 
 
@@ -50,10 +86,11 @@ class HybridVectorIndex:
     4. Full save() / load() persistence for 125K+ Tier-2 textbooks & Tier-1 graph snapshots.
     """
 
-    def __init__(self, dimension: int, k1: float = 1.5, b: float = 0.75) -> None:
+    def __init__(self, dimension: int, k1: float = 1.5, b: float = 0.75, language: str = "en") -> None:
         self.dimension = dimension
         self.k1 = k1
         self.b = b
+        self.language = language
 
         self.ids: list[str] = []
         self._id_to_pos: dict[str, int] = {}
@@ -106,7 +143,7 @@ class HybridVectorIndex:
             # Remove stale postings lazily only when replacing an existing doc
             for term_map in self._postings.values():
                 term_map.pop(pos, None)
-        toks = tokenize_biomedical(text)
+        toks = tokenize_biomedical(text, language=self.language)
         tf = Counter(toks)
         self._doc_lens[pos] = len(toks)
         self._total_len += len(toks)
@@ -154,7 +191,7 @@ class HybridVectorIndex:
         n_docs = len(self.ids)
         if n_docs == 0 or self._total_len == 0 or not query_text.strip():
             return []
-        q_terms = tokenize_biomedical(query_text)
+        q_terms = tokenize_biomedical(query_text, language=self.language)
         if not q_terms:
             return []
         avgdl = max(self._total_len / max(n_docs, 1), 1.0)
@@ -223,6 +260,7 @@ class HybridVectorIndex:
             "dimension": self.dimension,
             "k1": self.k1,
             "b": self.b,
+            "language": self.language,
             "ids": self.ids,
             "doc_lens": self._doc_lens,
             "total_len": self._total_len,
@@ -235,7 +273,12 @@ class HybridVectorIndex:
     def load(cls, directory: str | Path, prefix: str) -> "HybridVectorIndex":
         src = Path(directory)
         meta = json.loads((src / f"{prefix}_meta.json").read_text(encoding="utf-8"))
-        inst = cls(dimension=int(meta["dimension"]), k1=float(meta["k1"]), b=float(meta["b"]))
+        inst = cls(
+            dimension=int(meta["dimension"]),
+            k1=float(meta["k1"]),
+            b=float(meta["b"]),
+            language=str(meta.get("language", "en")),
+        )
         mat = np.ascontiguousarray(np.load(src / f"{prefix}_vectors.npy"), dtype=np.float32)
         inst.ids = list(meta["ids"])
         inst._id_to_pos = {item_id: i for i, item_id in enumerate(inst.ids)}
