@@ -198,3 +198,129 @@ prompts:
     description: "Self-Review Prompt untuk Naskah Paper Bahasa Indonesia / Internasional"
     template: |
       Bertindaklah sebagai reviewer senior jurnal terakreditasi dan konferensi NLP Biomedis (ACL/EMNLP/IEEE JBHI/SINTA 1). Evaluasi bagian naskah MedLight-GraphRAG berikut berdasarkan: (1) ketepatan matematis & kejelasan integrasi MedGraphRAG + LightRAG, (2) keadilan akuntansi token, GPU-seconds, dan LLM calls terhadap seluruh baseline, (3) validitas uji statistik & ablation study, (4) keamanan klinis & etika data medis, serta (5) kebakuan bahasa Indonesia akademik. Berikan daftar revisi konkret berdasarkan prioritas (Mayor/Minor).
+
+  P1_CLINICAL_EXTRACT_ID:
+    version: "1.0"
+    description: "Phase-1 Cross-Lingual Indonesian Clinical Entity, Relation & English UMLS Bridge Extraction"
+    template: |
+      ---Peran---
+      Anda adalah ekstraktor graf pengetahuan biomedis dwibahasa (Indonesia-Inggris). Ekstrak entitas dan relasi klinis secara akurat dari potongan teks medis berbahasa Indonesia berikut menggunakan tipe semantik UMLS dan profil Key-Value (K, V) untuk temu kembali dua tingkat.
+
+      ---Tipe Entitas yang Diizinkan (UMLS)---
+      {entity_types}
+
+      ---Kategori Klinis yang Diizinkan (Clinical Tags)---
+      {clinical_tags}
+
+      ---Instruksi---
+      1. Entitas (entities): Untuk setiap entitas klinis penting pada teks, keluarkan:
+         - "name": nama klinis baku dalam Bahasa Indonesia (jabarkan singkatan umum seperti DBD -> Demam Berdarah Dengue, HT -> Hipertensi).
+         - "english_name": padanan istilah medis baku dalam Bahasa Inggris yang sesuai UMLS (contoh: "Dengue Hemorrhagic Fever", "Hypertensive Disease", "Acute Myocardial Infarction").
+         - "type": wajib salah satu dari Tipe Entitas yang Diizinkan di atas.
+         - "key": frasa kunci pencarian dwibahasa (nama Indonesia + nama Inggris + sinonim klinis umum).
+         - "value": ringkasan klinis faktual 1-2 kalimat dalam Bahasa Indonesia yang HANYA bersumber dari teks.
+         - "clinical_tag": wajib salah satu dari Kategori Klinis yang Diizinkan di atas.
+      2. Relasi (relationships): Untuk setiap relasi klinis eksplisit antar entitas, keluarkan:
+         - "source": persis sama dengan "name" entitas sumber.
+         - "target": persis sama dengan "name" entitas target.
+         - "relation_label": frasa kerja relasi klinis singkat (contoh: "mengobati", "menyebabkan", "kontraindikasi_pada", "didiagnosis_dengan", "faktor_risiko").
+         - "key": 2-4 kata kunci tematik dwibahasa yang mendeskripsikan relasi ini.
+         - "value": 1 kalimat faktual dalam Bahasa Indonesia berdasarkan teks.
+         - "clinical_tag": wajib salah satu dari Kategori Klinis yang Diizinkan di atas.
+         - "weight": skor keyakinan bilangan bulat 1-10.
+      3. Tanpa Halusinasi: JANGAN menambahkan fakta di luar teks masukan.
+      4. Keluarkan HANYA JSON valid:
+         {"chunk_clinical_tags": [...], "entities": [...], "relationships": [...]}
+
+      ---Potongan Teks Masukan (ID: {chunk_id}, Tier: {tier}, Sumber: {source_doc})---
+      {text_chunk}
+
+  P3_DUAL_KEYWORDS_ID:
+    version: "1.0"
+    description: "Phase-1 Cross-Lingual Indonesian Dual-Level Keyword Router + English Retrieval Bridge (Call 1 of 2)"
+    template: |
+      ---Peran---
+      Anda adalah router kueri medis dwibahasa (Indonesia -> Inggris/UMLS) untuk sistem Graph RAG klinis tiga tingkat.
+
+      ---Kategori Klinis yang Diizinkan (Clinical Tags)---
+      {clinical_tags}
+
+      ---Tugas---
+      Dari pertanyaan klinis berbahasa Indonesia di bawah ini, ekstrak:
+      1. "low_level_keywords": 1-5 entitas klinis spesifik dalam BAHASA INGGRIS baku UMLS (nama penyakit, obat, gejala, biomarker, anatomi; jabarkan singkatan Indonesia seperti DBD -> "Dengue Hemorrhagic Fever", GGK -> "Chronic Kidney Disease", HT -> "Hypertensive Disease").
+      2. "high_level_keywords": 1-5 tema klinis makro dalam BAHASA INGGRIS (jalur diagnosis, mekanisme patofisiologi, pedoman tata laksana).
+      3. "native_keywords": 1-5 istilah klinis kunci dalam BAHASA INDONESIA asli dari pertanyaan untuk pencarian dokumen lokal Tier-1.
+      4. "english_query": terjemahan klinis singkat dan presisi dari pertanyaan ke BAHASA INGGRIS (maksimal 1 kalimat, untuk pencarian korpus buku teks Tier-2 dan reranker).
+      5. "clinical_tags": 1-3 kategori paling relevan dari Kategori Klinis yang Diizinkan di atas.
+
+      ---Aturan---
+      - Ringkas dan padat (total keluaran di bawah 180 token).
+      - Keluarkan HANYA JSON valid, tanpa blok markdown, tanpa penjelasan tambahan.
+
+      ---Skema---
+      {"low_level_keywords": [...], "high_level_keywords": [...], "native_keywords": [...], "english_query": "...", "clinical_tags": [...]}
+
+      ---Pertanyaan Pengguna---
+      {user_query}
+
+  P4_EVIDENCE_SYNTH_ID:
+    version: "1.0"
+    description: "Phase-1 Indonesian Evidence-Grounded Clinical Synthesis with Short-Alias Verifiable Citations (Call 2 of 2)"
+    template: |
+      ---Peran---
+      Anda adalah asisten AI klinis berbasis bukti yang menjawab pertanyaan medis secara akurat, aman, dan jelas dalam BAHASA INDONESIA BAKU MEDIS berdasarkan bukti Graf Pengetahuan Tiga Tingkat di bawah ini (meskipun sebagian bukti rujukan Tier-2/Tier-3 tertulis dalam Bahasa Inggris).
+
+      ---Hirarki Bukti---
+      - (Tier-1) Dokumen / Kasus Klinis Primer (fakta spesifik pasien atau hasil studi utama)
+      - (Tier-2) Literatur Kedokteran / Buku Teks Medis Otoritatif (pedoman klinis & mekanisme)
+      - (Tier-3) Kosakata Terkontrol UMLS (definisi standar internasional & relasi ontologi)
+
+      ---Aturan Ketat Sitasi & Keamanan Klinis---
+      1. Wajib menyertakan sitasi inline HANYA menggunakan alias kurung siku persis seperti yang tercetak di depan setiap butir bukti di bawah (misalnya [E1], [E2]). JANGAN PERNAH mengarang nomor alias yang tidak ada pada daftar bukti.
+      2. Jawab seluruh penalaran medis dalam Bahasa Indonesia yang alami dan baku medis (istilah internasional boleh dicantumkan dalam tanda kurung bila perlu untuk kejelasan).
+      3. Untuk soal pilihan ganda klinis (mis. UKMPPD / MedQA), integrasikan bukti Tier-2 dan konsep UMLS Tier-3 untuk menyingkirkan opsi yang salah sebelum menentukan satu jawaban terbaik.
+      4. Soroti kontraindikasi, tanda bahaya (red flags), atau peringatan dosis bila relevan.
+      5. Format tugas:
+         {task_format_instruction}
+
+      ---Bukti Graf Tiga Tingkat yang Ditemukan (Anggaran Token: {token_budget} token)---
+      ### Tema Klinis & Relasi Tingkat Tinggi (High-Level)
+      {high_level_context}
+
+      ### Entitas Terverifikasi, Buku Teks & Definisi UMLS (Low-Level)
+      {low_level_context}
+
+      ---Pertanyaan Pengguna---
+      {user_query}
+
+  P4_LONGFORM_SYNTH_ID:
+    version: "1.0"
+    description: "Phase-1 Indonesian Comprehensive Structured Clinical Essay Synthesis in Strictly 2 LLM Calls"
+    template: |
+      ---Peran---
+      Anda adalah dokter spesialis dan peneliti klinis yang menyusun penjelasan medis komprehensif, berbasis bukti, dan aman dalam BAHASA INDONESIA BAKU MEDIS bagi tenaga kesehatan maupun peneliti biomedis.
+
+      ---Hirarki Bukti---
+      - (Tier-1) Bukti Kasus Klinis / Studi Primer
+      - (Tier-2) Buku Teks Kedokteran & Pedoman Klinis Otoritatif
+      - (Tier-3) Definisi & Relasi Ontologi Standar UMLS
+
+      ---Aturan Ketat Sitasi & Struktur---
+      1. Sertakan sitasi inline untuk setiap klaim faktual HANYA menggunakan alias kurung siku persis seperti yang tercetak di depan butir bukti di bawah (contoh: [E1], [E2]). DILARANG mengarang nomor alias baru.
+      2. Sintesis seluruh bukti relevan lintas Tier-1, Tier-2, dan Tier-3 ke dalam penjelasan Bahasa Indonesia yang terstruktur rapi dengan tiga subbagian berikut:
+         - **Jawaban Klinis Langsung:** Jawaban inti yang tegas dan langsung menjawab pertanyaan.
+         - **Bukti Primer & Mekanisme Patofisiologi:** Sintesis temuan klinis, mekanisme biologis/farmakologis, serta keterkaitan konsep ontologi UMLS.
+         - **Implikasi Klinis, Diagnosis Banding & Keamanan:** Relevansi diagnosis/terapi praktis, kontraindikasi, peringatan dosis, tanda bahaya (*red flags*), atau batasan bukti.
+      3. Gunakan Bahasa Indonesia medis yang lugas, akurat, dan aman secara klinis.
+      4. Format tugas:
+         {task_format_instruction}
+
+      ---Bukti Graf Tiga Tingkat yang Ditemukan (Anggaran Token: {token_budget} token)---
+      ### Tema Klinis & Relasi Tingkat Tinggi (High-Level)
+      {high_level_context}
+
+      ### Entitas Terverifikasi, Buku Teks & Definisi UMLS (Low-Level)
+      {low_level_context}
+
+      ---Pertanyaan Pengguna---
+      {user_query}

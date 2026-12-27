@@ -19,6 +19,12 @@ from typing import Literal
 import networkx as nx
 
 from medlight_graphrag.embeddings import BaseReranker, LexicalFallbackReranker
+from medlight_graphrag.language import (
+    LanguageMode,
+    ResolvedLanguage,
+    expand_indonesian_terms,
+    resolve_language,
+)
 from medlight_graphrag.light_triple_graph import LightTripleGraph
 from medlight_graphrag.llm_client import parse_json_robust
 from medlight_graphrag.schemas import (
@@ -33,9 +39,19 @@ from medlight_graphrag.telemetry import count_tokens
 CITATION_PATTERN = re.compile(r"\[(T[123]:[A-Za-z0-9_\-:]+|E\d+)\]")
 ALIAS_GROUP_PATTERN = re.compile(r"\[((?:E\d+)(?:\s*[,;]\s*E\d+)*)\]")
 FINAL_CHOICE_PATTERN = re.compile(
-    r"Final Answer:\s*\*?\*?(Yes|No|Maybe|True|False|Mixture|Unproven|[A-E])\b",
+    r"(?:Final Answer|Jawaban Akhir)\s*:\s*\*?\*?(Yes|No|Maybe|Ya|Tidak|Mungkin|True|False|Benar|Salah|Mixture|Campuran|Unproven|Tidak Terbukti|[A-E])\b",
     flags=re.IGNORECASE,
 )
+
+_ID_CHOICE_NORMALIZE: dict[str, str] = {
+    "YA": "YES",
+    "TIDAK": "NO",
+    "MUNGKIN": "MAYBE",
+    "BENAR": "TRUE",
+    "SALAH": "FALSE",
+    "CAMPURAN": "MIXTURE",
+    "TIDAK TERBUKTI": "UNPROVEN",
+}
 
 
 def expand_citation_aliases(answer_text: str, alias_map: dict[str, str]) -> str:
@@ -77,7 +93,10 @@ def verify_citations(answer_text: str, valid_citation_ids: set[str]) -> Citation
 
 def extract_final_choice(answer_text: str) -> str | None:
     match = FINAL_CHOICE_PATTERN.search(answer_text)
-    return match.group(1).strip().upper() if match else None
+    if not match:
+        return None
+    val = match.group(1).strip().upper()
+    return _ID_CHOICE_NORMALIZE.get(val, val)
 
 
 class LightURetrieval:
@@ -98,6 +117,7 @@ class LightURetrieval:
         top_k_relations: int = 12,
         ppr_alpha: float = 0.85,
         token_budget: int = 3000,
+        language: LanguageMode = "en",
     ) -> None:
         self.tg = triple_graph
         self.reranker = reranker or LexicalFallbackReranker(telemetry=triple_graph.telemetry)
@@ -112,9 +132,33 @@ class LightURetrieval:
         self.top_k_relations = top_k_relations
         self.ppr_alpha = ppr_alpha
         self.token_budget = token_budget
+        self.language: LanguageMode = language
 
-    def _extract_dual_keywords(self, query: str) -> DualKeywords:
-        """Call 1: LightRAG Dual-Level Keyword Extraction + MedGraphRAG Tag Router (<100 tok)."""
+    def _extract_dual_keywords(self, query: str, resolved_lang: ResolvedLanguage = "en") -> DualKeywords:
+        """
+        Call 1: LightRAG Dual-Level Keyword Extraction + MedGraphRAG Tag Router.
+        When `resolved_lang == 'id'`, uses P3_DUAL_KEYWORDS_ID to produce English canonical
+        UMLS keywords + English bridge query + Indonesian native keywords in ONE single call
+        (0 extra LLM calls!).
+        """
+        if resolved_lang == "id":
+            prompt = self.tg.prompts.render("P3_DUAL_KEYWORDS_ID", user_query=query)
+            raw = self.tg.llm.complete(prompt, phase="query_keywords", json_mode=True, max_tokens=180, temperature=0.0)
+            parsed = parse_json_robust(raw)
+            low_kw = [str(x) for x in parsed.get("low_level_keywords", []) if str(x).strip()]
+            # Deterministically augment with Indonesian clinical abbreviation -> English UMLS bridge (0 LLM calls)
+            for en_term in expand_indonesian_terms(query):
+                if all(en_term.lower() != k.lower() for k in low_kw):
+                    low_kw.append(en_term)
+            return DualKeywords(
+                low_level_keywords=low_kw[:6],
+                high_level_keywords=[str(x) for x in parsed.get("high_level_keywords", []) if str(x).strip()][:5],
+                clinical_tags=[str(x) for x in parsed.get("clinical_tags", []) if str(x).strip()][:3],
+                native_keywords=[str(x) for x in parsed.get("native_keywords", []) if str(x).strip()][:5],
+                english_query=str(parsed.get("english_query", "")).strip(),
+                detected_language="id",
+            )
+
         prompt = self.tg.prompts.render("P3_DUAL_KEYWORDS", user_query=query)
         raw = self.tg.llm.complete(prompt, phase="query_keywords", json_mode=True, max_tokens=100, temperature=0.0)
         parsed = parse_json_robust(raw)
@@ -122,16 +166,29 @@ class LightURetrieval:
             low_level_keywords=[str(x) for x in parsed.get("low_level_keywords", [])][:5],
             high_level_keywords=[str(x) for x in parsed.get("high_level_keywords", [])][:5],
             clinical_tags=[str(x) for x in parsed.get("clinical_tags", [])][:3],
+            detected_language="en",
         )
 
-    def retrieve(self, query: str, token_budget: int | None = None) -> RetrievedContext:
+    def retrieve(
+        self,
+        query: str,
+        token_budget: int | None = None,
+        language: LanguageMode | None = None,
+    ) -> RetrievedContext:
         budget = token_budget or self.token_budget
-        dual_kw = self._extract_dual_keywords(query)
+        lang_mode: LanguageMode = language if language is not None else self.language
+        resolved_lang = resolve_language(lang_mode, query)
+        dual_kw = self._extract_dual_keywords(query, resolved_lang=resolved_lang)
+
+        # Cross-lingual bridge query: for Indonesian queries, use Call-1 English clinical bridge for
+        # English MedCPT/SapBERT dense retrieval, Tier-2 textbooks, and MedCPT-Cross-Encoder reranking!
+        retrieval_query = dual_kw.english_query if (resolved_lang == "id" and dual_kw.english_query) else query
 
         # Build query vectors (0 LLM calls)
-        low_text = "; ".join(dual_kw.low_level_keywords) or query
-        high_text = "; ".join(dual_kw.high_level_keywords) or query
-        q_vecs = self.tg.embedder.encode_queries([low_text, high_text, query], phase="query_embed")
+        low_text = "; ".join(dual_kw.low_level_keywords) or retrieval_query
+        high_text = "; ".join(dual_kw.high_level_keywords) or retrieval_query
+        native_kw_text = " ".join(dual_kw.native_keywords)
+        q_vecs = self.tg.embedder.encode_queries([low_text, high_text, retrieval_query], phase="query_embed")
         q_low_vec, q_high_vec, q_full_vec = q_vecs[0], q_vecs[1], q_vecs[2]
 
         # --------------------------------------------------------------
@@ -151,7 +208,8 @@ class LightURetrieval:
         # Match Low-Level Entity Keys (K_v) via Hybrid Dense + BM25 RRF
         entity_hits: list[tuple[str, float]] = []
         if self.retrieval_mode in ("hybrid", "low_only") and len(self.tg.entity_index) > 0:
-            entity_hits = self.tg.entity_index.search(q_low_vec, top_k=self.top_k_entities, query_text=low_text)
+            ent_q_text = f"{low_text} {native_kw_text}".strip()
+            entity_hits = self.tg.entity_index.search(q_low_vec, top_k=self.top_k_entities, query_text=ent_q_text)
             for eid, sim in entity_hits:
                 tag_boost = 1.2 if (self.tg.entities[eid].clinical_tag in matched_tags) else 1.0
                 ppr_seeds[eid] = ppr_seeds.get(eid, 0.0) + max(sim, 0.05) * tag_boost
@@ -191,7 +249,8 @@ class LightURetrieval:
         # Reconstructs FULL source document by assembling sibling chunks so Results/Conclusion are NEVER cut off!
         if len(self.tg.tier1_index) > 0:
             seen_source_docs: set[str] = set()
-            for t1_cid, sim in self.tg.tier1_index.search(q_full_vec, top_k=5, query_text=f"{low_text} {query}"):
+            t1_q_text = f"{native_kw_text} {low_text} {query}".strip()
+            for t1_cid, sim in self.tg.tier1_index.search(q_full_vec, top_k=5, query_text=t1_q_text):
                 if t1_cid not in self.tg.chunks:
                     continue
                 t1_chunk = self.tg.chunks[t1_cid]
@@ -341,10 +400,10 @@ class LightURetrieval:
 
         # Direct Tier-2 Textbook retrieval via Hybrid Dense + BM25 RRF using BOTH full & UMLS-expanded queries
         if self.tg.enable_tier2_textbooks and len(self.tg.tier2_index) > 0:
-            t2_queries: list[tuple[Any, str]] = [(q_full_vec, f"{low_text} {query[:400]}")]
+            t2_queries: list[tuple[Any, str]] = [(q_full_vec, f"{low_text} {retrieval_query[:400]}")]
             if umls_expansion_terms or dual_kw.high_level_keywords:
                 bridge_str = " ".join(sorted(umls_bridge_targets)[:4])
-                expanded_q = f"{'; '.join(umls_expansion_terms)} {'; '.join(dual_kw.high_level_keywords)} {bridge_str} {query[:260]}"
+                expanded_q = f"{'; '.join(umls_expansion_terms)} {'; '.join(dual_kw.high_level_keywords)} {bridge_str} {retrieval_query[:260]}"
                 t2_queries.append((self.tg.embedder.encode_queries([expanded_q], phase="query_embed")[0], expanded_q))
             for qv, qtxt in t2_queries:
                 for t2_cid, sim in self.tg.tier2_index.search(qv, top_k=5, query_text=qtxt):
@@ -379,7 +438,7 @@ class LightURetrieval:
         if self.enable_reranker and candidates:
             import math
 
-            rerank_scores = self.reranker.score_pairs(query, [c.content for c in candidates], phase="query_rerank")
+            rerank_scores = self.reranker.score_pairs(retrieval_query, [c.content for c in candidates], phase="query_rerank")
             for cand, r_score in zip(candidates, rerank_scores):
                 # MedCPT-Cross-Encoder outputs raw logits; map smoothly into (0, 1) via sigmoid
                 sig_r = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, float(r_score)))))
@@ -441,24 +500,38 @@ class LightURetrieval:
         user_query: str,
         task_type: str = "mcq",
         token_budget: int | None = None,
+        language: LanguageMode | None = None,
     ) -> QueryResult:
-        """Full Light-U-Retrieval + Single-Pass Synthesis (strictly 2 LLM calls total)."""
+        """Full Light-U-Retrieval + Single-Pass Synthesis (strictly 2 LLM calls total, EN or ID)."""
         t0 = time.perf_counter()
         cursor = self.tg.telemetry.snapshot_index()
 
-        # Call 1 + Graph Navigation + Reranking + Relevance-Gated Token Packing
-        ctx = self.retrieve(user_query, token_budget=token_budget)
+        lang_mode: LanguageMode = language if language is not None else self.language
+        resolved_lang = resolve_language(lang_mode, user_query)
 
-        task_instructions = {
-            "mcq": "Provide concise evidence-cited clinical reasoning, then end with exactly `Final Answer: <LETTER>` (e.g., Final Answer: A).",
-            "yes_no_maybe": "Provide concise evidence-cited reasoning, then end with exactly `Final Answer: Yes`, `Final Answer: No`, or `Final Answer: Maybe`.",
-            "fact_check": "Evaluate the health claim rigorously with citations, then end with `Final Answer: True`, `Final Answer: False`, `Final Answer: Mixture`, or `Final Answer: Unproven`.",
-            "long_form": "Write a comprehensive, structured, evidence-cited clinical explanation covering direct answer, primary evidence & mechanism, and clinical implications & safety warnings.",
-        }
+        # Call 1 + Graph Navigation + Reranking + Relevance-Gated Token Packing
+        ctx = self.retrieve(user_query, token_budget=token_budget, language=resolved_lang)
+
+        if resolved_lang == "id":
+            task_instructions = {
+                "mcq": "Berikan penalaran klinis ringkas berbasis bukti dalam Bahasa Indonesia, lalu akhiri persis dengan `Jawaban Akhir: <HURUF>` (contoh: Jawaban Akhir: A).",
+                "yes_no_maybe": "Berikan penalaran klinis ringkas berbasis bukti dalam Bahasa Indonesia, lalu akhiri persis dengan `Jawaban Akhir: Ya`, `Jawaban Akhir: Tidak`, atau `Jawaban Akhir: Mungkin`.",
+                "fact_check": "Evaluasi klaim kesehatan secara kritis disertai sitasi dalam Bahasa Indonesia, lalu akhiri dengan `Jawaban Akhir: Benar`, `Jawaban Akhir: Salah`, `Jawaban Akhir: Campuran`, atau `Jawaban Akhir: Tidak Terbukti`.",
+                "long_form": "Tuliskan penjelasan klinis yang komprehensif, terstruktur, dan bersitasi lengkap dalam Bahasa Indonesia mencakup jawaban langsung, bukti primer & mekanisme, serta implikasi klinis & peringatan keamanan.",
+            }
+            prompt_id = "P4_LONGFORM_SYNTH_ID" if task_type == "long_form" else "P4_EVIDENCE_SYNTH_ID"
+        else:
+            task_instructions = {
+                "mcq": "Provide concise evidence-cited clinical reasoning, then end with exactly `Final Answer: <LETTER>` (e.g., Final Answer: A).",
+                "yes_no_maybe": "Provide concise evidence-cited reasoning, then end with exactly `Final Answer: Yes`, `Final Answer: No`, or `Final Answer: Maybe`.",
+                "fact_check": "Evaluate the health claim rigorously with citations, then end with `Final Answer: True`, `Final Answer: False`, `Final Answer: Mixture`, or `Final Answer: Unproven`.",
+                "long_form": "Write a comprehensive, structured, evidence-cited clinical explanation covering direct answer, primary evidence & mechanism, and clinical implications & safety warnings.",
+            }
+            prompt_id = "P4_LONGFORM_SYNTH" if task_type == "long_form" else "P4_EVIDENCE_SYNTH"
+
         format_instr = task_instructions.get(task_type, task_instructions["long_form"])
 
         # Task-Adaptive Synthesis Prompt (still strictly Call 2 of 2!)
-        prompt_id = "P4_LONGFORM_SYNTH" if task_type == "long_form" else "P4_EVIDENCE_SYNTH"
         max_gen_tokens = 1400 if task_type == "long_form" else 600
         use_aliases = self.enable_short_alias_citations and bool(ctx.alias_map)
 
@@ -492,4 +565,8 @@ class LightURetrieval:
             query_completion_tokens=int(delta["completion_tokens"]),
             query_llm_calls=int(delta["llm_calls"]),
             latency_ms=round(latency_ms, 2),
+            metadata={
+                "language": resolved_lang,
+                "english_bridge_query": ctx.dual_keywords.english_query,
+            },
         )

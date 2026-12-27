@@ -68,6 +68,9 @@ class DualKeywords(BaseModel):
     low_level_keywords: list[str] = Field(default_factory=list)
     high_level_keywords: list[str] = Field(default_factory=list)
     clinical_tags: list[str] = Field(default_factory=list)
+    native_keywords: list[str] = Field(default_factory=list)
+    english_query: str = ""
+    detected_language: str = "en"
 
 
 class EvidenceItem(BaseModel):

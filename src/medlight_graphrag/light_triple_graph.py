@@ -24,6 +24,11 @@ import numpy as np
 from medlight_graphrag.chunking import ClinicalSemanticChunker
 from medlight_graphrag.embeddings import BaseEmbedder
 from medlight_graphrag.hybrid_index import HybridVectorIndex
+from medlight_graphrag.language import (
+    LanguageMode,
+    lookup_indonesian_english_bridge,
+    resolve_language,
+)
 from medlight_graphrag.llm_client import BaseLLMClient, parse_json_robust
 from medlight_graphrag.prompt_loader import PromptRegistry
 from medlight_graphrag.schemas import (
@@ -67,6 +72,7 @@ class LightTripleGraph:
         enable_tag_hierarchy: bool = True,
         high_conf_threshold: float = 0.85,
         ambiguous_lower_threshold: float = 0.65,
+        language: LanguageMode = "en",
     ) -> None:
         self.llm = llm
         self.embedder = embedder
@@ -81,6 +87,7 @@ class LightTripleGraph:
         self.enable_tag_hierarchy = enable_tag_hierarchy
         self.high_conf_threshold = high_conf_threshold
         self.ambiguous_lower_threshold = ambiguous_lower_threshold
+        self.language: LanguageMode = language
 
         # Unified Triple-Tier Directed Multigraph in HPC RAM
         self.graph = nx.DiGraph()
@@ -228,33 +235,46 @@ class LightTripleGraph:
         clinical_tag: str,
         chunk_id: str,
         tier: Literal[1, 2, 3],
+        english_name: str | None = None,
     ) -> ClinicalEntity:
         """
         CUI-Anchored Deterministic Deduplication + Triple-Tier Linking:
         1. Exact normalized name match (0 LLM calls).
-        2. Live UMLS UTS API + SQLite cache lookup -> CUI match merges synonyms ("MI" == "Myocardial Infarction") with 0 LLM calls!
+        2. Live UMLS UTS API + SQLite cache lookup (with cross-lingual English bridge for Indonesian terms)
+           -> CUI match merges synonyms ("Hipertensi" == "Tekanan Darah Tinggi" == "Hypertensive Disease")
+           with 0 LLM calls!
         3. Dense vector similarity match:
            - sim >= 0.85 -> deterministic merge (0 LLM calls).
            - 0.65 <= sim < 0.85 -> P2_TRIPLE_LINK LLM fallback disambiguation.
         4. Triple-link entity to top matching Tier-2 textbook chunks & Tier-3 UMLS node.
         """
         norm_name = " ".join(name.strip().lower().split())
+        bridge_en = (english_name or "").strip() or lookup_indonesian_english_bridge(name) or ""
+        norm_en = " ".join(bridge_en.lower().split()) if bridge_en else ""
 
-        # Step A: Resolve Tier-3 UMLS concept (cached SQLite -> live UTS API)
+        # Step A: Resolve Tier-3 UMLS concept (try English UMLS bridge first if cross-lingual, then native term)
         umls_concept: UMLSConcept | None = None
         if self.enable_tier3_umls and self.umls is not None:
-            umls_concept = self.umls.lookup_term(name)
+            if bridge_en:
+                umls_concept = self.umls.lookup_term(bridge_en)
+            if umls_concept is None:
+                umls_concept = self.umls.lookup_term(name)
+            if umls_concept is not None and norm_name and norm_name != self.umls._normalize_term(umls_concept.preferred_name):
+                self.umls.register_term_alias(name, umls_concept)
 
-        # Step B: Deterministic deduplication by CUI or normalized name
+        # Step B: Deterministic deduplication by CUI or normalized name (native or English bridge)
         matched_eid: str | None = None
         if self.enable_cui_dedup:
             if umls_concept and umls_concept.cui in self._cui_to_eid:
                 matched_eid = self._cui_to_eid[umls_concept.cui]
             elif norm_name in self._norm_name_to_eid:
                 matched_eid = self._norm_name_to_eid[norm_name]
+            elif norm_en and norm_en in self._norm_name_to_eid:
+                matched_eid = self._norm_name_to_eid[norm_en]
 
         # Step C: Vector similarity dedup + P2 ambiguous fallback
-        entity_vec = self.embedder.encode_documents([f"{key}: {value}"], phase="indexing_embed")[0]
+        embed_profile = f"{bridge_en}; {key}: {value}" if (bridge_en and bridge_en.lower() not in key.lower()) else f"{key}: {value}"
+        entity_vec = self.embedder.encode_documents([embed_profile], phase="indexing_embed")[0]
         if matched_eid is None and self.enable_cui_dedup and len(self.entity_index) > 0:
             neighbors = self.entity_index.search(entity_vec, top_k=3)
             if neighbors:
@@ -294,12 +314,16 @@ class LightTripleGraph:
                 ent.source_chunk_ids.append(chunk_id)
             if name != ent.name and name not in ent.aliases:
                 ent.aliases.append(name)
+            if bridge_en and bridge_en != ent.name and bridge_en not in ent.aliases:
+                ent.aliases.append(bridge_en)
             if value and value not in ent.value:
                 ent.value = f"{ent.value} | {value}"[:800]
             if umls_concept and not ent.cui:
                 ent.cui = umls_concept.cui
                 self._cui_to_eid[umls_concept.cui] = ent.entity_id
             self._norm_name_to_eid[norm_name] = ent.entity_id
+            if norm_en:
+                self._norm_name_to_eid[norm_en] = ent.entity_id
             # Refresh hybrid Dense+BM25 profile
             ent_text = f"{ent.key} {' '.join(ent.aliases)}: {ent.value}"
             new_vec = self.embedder.encode_documents([ent_text], phase="indexing_embed")[0]
@@ -307,6 +331,11 @@ class LightTripleGraph:
         else:
             canonical_name = umls_concept.preferred_name if (umls_concept and self.enable_cui_dedup) else name
             eid = f"E:{umls_concept.cui}" if (umls_concept and self.enable_cui_dedup) else f"E:{_slugify(name)}_{len(self.entities)+1}"
+            init_aliases = []
+            if name != canonical_name:
+                init_aliases.append(name)
+            if bridge_en and bridge_en != canonical_name and bridge_en not in init_aliases:
+                init_aliases.append(bridge_en)
             ent = ClinicalEntity(
                 entity_id=eid,
                 name=canonical_name,
@@ -317,11 +346,13 @@ class LightTripleGraph:
                 tier=tier,
                 cui=umls_concept.cui if umls_concept else None,
                 source_chunk_ids=[chunk_id],
-                aliases=[name] if name != canonical_name else [],
+                aliases=init_aliases,
             )
             self.entities[eid] = ent
             self._norm_name_to_eid[norm_name] = eid
             self._norm_name_to_eid[" ".join(canonical_name.lower().split())] = eid
+            if norm_en:
+                self._norm_name_to_eid[norm_en] = eid
             if umls_concept:
                 self._cui_to_eid[umls_concept.cui] = eid
             self.graph.add_node(
@@ -364,7 +395,12 @@ class LightTripleGraph:
 
         return ent
 
-    def ingest_tier1_documents(self, documents: list[dict[str, str]], max_workers: int = 8) -> dict[str, int]:
+    def ingest_tier1_documents(
+        self,
+        documents: list[dict[str, str]],
+        max_workers: int = 8,
+        language: LanguageMode | None = None,
+    ) -> dict[str, int]:
         """
         Incrementally ingest Tier-1 user/clinical documents (G_user U ΔG_user).
         Does NOT rebuild or modify Static Clinical RepoGraph (Tier-2/Tier-3).
@@ -408,10 +444,14 @@ class LightTripleGraph:
             self.tier1_index.upsert(chunk.chunk_id, vec, text=f"{chunk.source_doc} {chunk.section_header} {chunk.text}")
             chunks_added += 1
 
-        # 2. Parallel P1_CLINICAL_EXTRACT across chunks (6-8x faster with vLLM continuous batching!)
+        # 2. Parallel P1_CLINICAL_EXTRACT (or P1_CLINICAL_EXTRACT_ID for Indonesian) across chunks
+        lang_mode: LanguageMode = language if language is not None else self.language
+
         def _extract_chunk(chunk: ClinicalChunk) -> dict[str, Any]:
+            resolved_lang = resolve_language(lang_mode, chunk.text)
+            prompt_id = "P1_CLINICAL_EXTRACT_ID" if resolved_lang == "id" else "P1_CLINICAL_EXTRACT"
             prompt = self.prompts.render(
-                "P1_CLINICAL_EXTRACT",
+                prompt_id,
                 chunk_id=chunk.chunk_id,
                 tier=1,
                 source_doc=chunk.source_doc,
@@ -449,6 +489,7 @@ class LightTripleGraph:
                     clinical_tag=str(raw_ent.get("clinical_tag", "Pathophysiology_and_Etiology")),
                     chunk_id=chunk.chunk_id,
                     tier=1,
+                    english_name=str(raw_ent.get("english_name", "")).strip() or None,
                 )
                 local_name_map[str(raw_ent["name"]).strip().lower()] = ent
                 entities_touched += 1

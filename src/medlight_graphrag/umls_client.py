@@ -208,6 +208,12 @@ class UMLSClient:
             self.telemetry.record_umls_lookup(cache_hit=False, latency_ms=(time.perf_counter() - t0) * 1000.0)
             return None
 
+    def register_term_alias(self, term: str, concept: UMLSConcept) -> None:
+        """Persistently link a localized alias (e.g., Indonesian clinical term) to an existing UMLSConcept."""
+        norm = self._normalize_term(term)
+        if norm:
+            self._link_term_to_concept(norm, concept)
+
     def _link_term_to_concept(self, norm_term: str, concept: UMLSConcept) -> None:
         with sqlite3.connect(self.cache_db_path) as conn:
             conn.execute(
