@@ -213,3 +213,21 @@ def test_indonesian_query_strictly_2_llm_calls_and_verified_citations(tmp_path: 
     assert extract_final_choice("Penalaran klinis...\nJawaban Akhir: Tidak") == "NO"
     assert extract_final_choice("Penalaran klinis...\nJawaban Akhir: Benar") == "TRUE"
     assert extract_final_choice("Final Answer: C") == "C"
+
+
+def test_parenthesized_indonesian_citation_alias_expansion_and_safety() -> None:
+    from medlight_graphrag.light_u_retrieval import expand_citation_aliases, verify_citations
+
+    alias_map = {"E1": "T2:T2_pnpk_tb", "E3": "T3:C0034283", "E4": "T3:C0035608"}
+    raw = (
+        "Pirazinamid (E3) dan Rifampisin (E4) adalah komponen utama OAT (E1, E3). "
+        "Namun alel APOE (E4) tidak boleh diubah, dan sitasi palsu [E99] harus tetap tertangkap."
+    )
+    expanded = expand_citation_aliases(raw, alias_map)
+    assert "Pirazinamid [T3:C0034283]" in expanded
+    assert "Rifampisin [T3:C0035608]" in expanded
+    assert "[T2:T2_pnpk_tb][T3:C0034283]" in expanded
+    assert "APOE (E4)" in expanded  # biochemical prefix preserved!
+    audit = verify_citations(expanded, set(alias_map.values()))
+    assert "E99" in audit.hallucinated_cited_ids
+    assert set(audit.valid_cited_ids) == {"T2:T2_pnpk_tb", "T3:C0034283", "T3:C0035608"}

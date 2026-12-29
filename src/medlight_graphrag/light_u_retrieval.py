@@ -38,6 +38,7 @@ from medlight_graphrag.telemetry import count_tokens
 
 CITATION_PATTERN = re.compile(r"\[(T[123]:[A-Za-z0-9_\-:]+|E\d+)\]")
 ALIAS_GROUP_PATTERN = re.compile(r"\[((?:E\d+)(?:\s*[,;]\s*E\d+)*)\]")
+PAREN_ALIAS_GROUP_PATTERN = re.compile(r"(?<!APOE\s)(?<!apoe\s)(?<!prostaglandin\s)(?<!estradiol\s)\(((?:E\d+)(?:\s*[,;]\s*E\d+)*)\)")
 FINAL_CHOICE_PATTERN = re.compile(
     r"(?:Final Answer|Jawaban Akhir)\s*:\s*\*?\*?(Yes|No|Maybe|Ya|Tidak|Mungkin|True|False|Benar|Salah|Mixture|Campuran|Unproven|Tidak Terbukti|[A-E])\b",
     flags=re.IGNORECASE,
@@ -55,11 +56,15 @@ _ID_CHOICE_NORMALIZE: dict[str, str] = {
 
 
 def expand_citation_aliases(answer_text: str, alias_map: dict[str, str]) -> str:
-    """Deterministically expand short LLM-friendly aliases ([E1], [E1, E2]) to canonical [T1/T2/T3:ID] tags."""
+    """
+    Deterministically expand short LLM-friendly aliases ([E1], [E1, E2], and mapped parenthesized
+    variants like (E1) occasionally emitted in multilingual prose) to canonical [T1/T2/T3:ID] tags.
+    Unmapped bracketed aliases (e.g. [E99]) are preserved so verify_citations() strictly flags them.
+    """
     if not alias_map:
         return answer_text
 
-    def _replace_group(match: re.Match[str]) -> str:
+    def _replace_bracket_group(match: re.Match[str]) -> str:
         raw_tokens = [tok.strip() for tok in re.split(r"[,;]", match.group(1)) if tok.strip()]
         expanded: list[str] = []
         for tok in raw_tokens:
@@ -71,7 +76,14 @@ def expand_citation_aliases(answer_text: str, alias_map: dict[str, str]) -> str:
                 expanded.append(f"[{tok}]")
         return "".join(expanded)
 
-    return ALIAS_GROUP_PATTERN.sub(_replace_group, answer_text)
+    def _replace_paren_group(match: re.Match[str]) -> str:
+        raw_tokens = [tok.strip() for tok in re.split(r"[,;]", match.group(1)) if tok.strip()]
+        if all(tok in alias_map for tok in raw_tokens):
+            return "".join(f"[{alias_map[tok]}]" for tok in raw_tokens)
+        return match.group(0)
+
+    out = ALIAS_GROUP_PATTERN.sub(_replace_bracket_group, answer_text)
+    return PAREN_ALIAS_GROUP_PATTERN.sub(_replace_paren_group, out)
 
 
 def verify_citations(answer_text: str, valid_citation_ids: set[str]) -> CitationAuditResult:

@@ -276,7 +276,7 @@ prompts:
       - (Tier-3) Kosakata Terkontrol UMLS (definisi standar internasional & relasi ontologi)
 
       ---Aturan Ketat Sitasi & Keamanan Klinis---
-      1. Wajib menyertakan sitasi inline HANYA menggunakan alias kurung siku persis seperti yang tercetak di depan setiap butir bukti di bawah (misalnya [E1], [E2]). JANGAN PERNAH mengarang nomor alias yang tidak ada pada daftar bukti.
+      1. Wajib menyertakan sitasi inline HANYA menggunakan alias tanda kurung siku persis seperti yang tercetak di depan setiap butir bukti di bawah (misalnya [E1], [E2] — WAJIB pakai kurung siku [...], BUKAN kurung biasa (...)). JANGAN PERNAH mengarang nomor alias yang tidak ada pada daftar bukti.
       2. Jawab seluruh penalaran medis dalam Bahasa Indonesia yang alami dan baku medis (istilah internasional boleh dicantumkan dalam tanda kurung bila perlu untuk kejelasan).
       3. Untuk soal pilihan ganda klinis (mis. UKMPPD / MedQA), integrasikan bukti Tier-2 dan konsep UMLS Tier-3 untuk menyingkirkan opsi yang salah sebelum menentukan satu jawaban terbaik.
       4. Soroti kontraindikasi, tanda bahaya (red flags), atau peringatan dosis bila relevan.
@@ -306,7 +306,7 @@ prompts:
       - (Tier-3) Definisi & Relasi Ontologi Standar UMLS
 
       ---Aturan Ketat Sitasi & Struktur---
-      1. Sertakan sitasi inline untuk setiap klaim faktual HANYA menggunakan alias kurung siku persis seperti yang tercetak di depan butir bukti di bawah (contoh: [E1], [E2]). DILARANG mengarang nomor alias baru.
+      1. Sertakan sitasi inline untuk setiap klaim faktual HANYA menggunakan alias tanda kurung siku persis seperti yang tercetak di depan butir bukti di bawah (contoh: [E1], [E2] — WAJIB pakai kurung siku [...], BUKAN kurung biasa (...)). DILARANG mengarang nomor alias baru.
       2. Sintesis seluruh bukti relevan lintas Tier-1, Tier-2, dan Tier-3 ke dalam penjelasan Bahasa Indonesia yang terstruktur rapi dengan tiga subbagian berikut:
          - **Jawaban Klinis Langsung:** Jawaban inti yang tegas dan langsung menjawab pertanyaan.
          - **Bukti Primer & Mekanisme Patofisiologi:** Sintesis temuan klinis, mekanisme biologis/farmakologis, serta keterkaitan konsep ontologi UMLS.
