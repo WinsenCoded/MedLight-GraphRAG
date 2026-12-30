@@ -18,6 +18,7 @@
 # Reuses already-built .venv_gpu_cmp (PyTorch 2.6.0+cu118) + HF cache on mahoni01!
 # ==============================================================================
 set -euo pipefail
+unset SSL_CERT_FILE SSL_CERT_DIR REQUESTS_CA_BUNDLE CURL_CA_BUNDLE
 cd /home/winsen/medlight-graphrag-id
 mkdir -p logs results/runs_id
 
