@@ -14,8 +14,9 @@
 
 # ==============================================================================
 # GPU Benchmark Part 1/2: Tesla V100-PCIE-32GB on mahoni01 (partition: interactive)
-# Builds an ISOLATED .venv_gpu_cmp (PyTorch 2.5.1+cu121) so main .venv is untouched!
-# Same exact .venv_gpu_cmp will be reused on node `a100` in 08b for 100% fair comparison.
+# Builds an ISOLATED .venv_gpu_cmp (PyTorch 2.6.0+cu118) so main .venv is untouched!
+# PyTorch 2.6.0+cu118 satisfies transformers>=4.51 CVE-2025-32434 (>=2.6) for
+# MedCPT-Cross-Encoder .bin weights AND works on BOTH V100 (CUDA 12.3) & A100 (CUDA 13.0).
 # ==============================================================================
 set -euo pipefail
 cd /home/winsen/medlight-graphrag
@@ -30,15 +31,15 @@ export OPENBLAS_NUM_THREADS=4
 
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 
-if [[ ! -d ".venv_gpu_cmp" ]] || ! .venv_gpu_cmp/bin/python -c "import torch, tenacity; assert torch.__version__.startswith('2.5.1') and torch.cuda.is_available()" 2>/dev/null; then
-    echo "[$(date)] Building clean isolated .venv_gpu_cmp (PyTorch 2.5.1+cu121 + tenacity for V100 CUDA 12.3 & A100 CUDA 13.0)..."
+if [[ ! -d ".venv_gpu_cmp" ]] || ! .venv_gpu_cmp/bin/python -c "import torch, tenacity; assert torch.__version__.startswith('2.6.0') and torch.cuda.is_available()" 2>/dev/null; then
+    echo "[$(date)] Building clean isolated .venv_gpu_cmp (PyTorch 2.6.0+cu118 + tenacity for V100 & A100)..."
     rm -rf .venv_gpu_cmp
     ~/.local/bin/uv venv .venv_gpu_cmp --python 3.11
     source .venv_gpu_cmp/bin/activate
     ~/.local/bin/uv pip install \
-        --extra-index-url https://download.pytorch.org/whl/cu121 \
+        --extra-index-url https://download.pytorch.org/whl/cu118 \
         --index-strategy unsafe-best-match \
-        torch==2.5.1+cu121 torchvision==0.20.1+cu121 \
+        torch==2.6.0+cu118 torchvision==0.21.0+cu118 \
         "transformers>=4.51,<5.0" "sentence-transformers>=3.0,<5.0" accelerate \
         faiss-cpu pydantic pyyaml httpx tiktoken networkx numpy scipy pandas openai python-dotenv tenacity
     ~/.local/bin/uv pip install --no-deps -e .

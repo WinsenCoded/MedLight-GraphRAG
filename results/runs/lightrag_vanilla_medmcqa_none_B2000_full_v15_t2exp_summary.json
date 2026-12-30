@@ -13,7 +13,7 @@
     "llm_calls": 0,
     "embedding_calls": 1,
     "reranker_calls": 0,
-    "latency_ms": 420.3539090231061
+    "latency_ms": 1033.4158750047209
   },
   "query_metrics": {
     "n_samples": 4183,
@@ -30,16 +30,16 @@
   "full_telemetry_summary": {
     "run_name": "lightrag_vanilla_medmcqa_none_B2000_full_v15_t2exp",
     "totals": {
-      "prompt_tokens": 3409592,
-      "completion_tokens": 1023833,
-      "total_tokens": 4433425,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
       "cached_tokens": 0,
-      "llm_calls": 8366,
-      "embedding_calls": 4184,
+      "llm_calls": 0,
+      "embedding_calls": 1,
       "reranker_calls": 0,
       "umls_api_calls": 0,
       "umls_cache_hits": 0,
-      "total_latency_ms": 18631340.14
+      "total_latency_ms": 1033.42
     },
     "by_phase": {
       "indexing_embed": {
@@ -52,43 +52,7 @@
         "reranker_calls": 0,
         "umls_api_calls": 0,
         "umls_cache_hits": 0,
-        "latency_ms": 420.3539090231061
-      },
-      "query_keywords": {
-        "prompt_tokens": 1403620,
-        "completion_tokens": 342791,
-        "total_tokens": 1746411,
-        "cached_tokens": 0,
-        "llm_calls": 4183,
-        "embedding_calls": 0,
-        "reranker_calls": 0,
-        "umls_api_calls": 0,
-        "umls_cache_hits": 0,
-        "latency_ms": 6164404.251538217
-      },
-      "query_embed": {
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
-        "cached_tokens": 0,
-        "llm_calls": 0,
-        "embedding_calls": 4183,
-        "reranker_calls": 0,
-        "umls_api_calls": 0,
-        "umls_cache_hits": 0,
-        "latency_ms": 186844.38751172274
-      },
-      "query_synthesis": {
-        "prompt_tokens": 2005972,
-        "completion_tokens": 681042,
-        "total_tokens": 2687014,
-        "cached_tokens": 0,
-        "llm_calls": 4183,
-        "embedding_calls": 0,
-        "reranker_calls": 0,
-        "umls_api_calls": 0,
-        "umls_cache_hits": 0,
-        "latency_ms": 12279671.145550907
+        "latency_ms": 1033.4158750047209
       }
     }
   }

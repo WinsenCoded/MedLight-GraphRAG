@@ -53,21 +53,38 @@ Contoh subgraf klinis multi-hop nyata (**Alzheimer's Disease — `E:C0002395`**)
 | **PubMedQA** *(N=200)* | 63,0% *(Cit 85,5%)* | 70,0% *(Cit 91,5%)* | 63,0% *(Cit 44,5%)* | **68,0% / 70,0%** *(Cit **100%** ★)* | **−50,2% tok, 3,33× cepat** |
 | **BioASQ** *(N=100)* | Cit 98,0% | Cit 95,0% | Cit 99,4% | **Cit 100,0% ★** | **−37,4% tok • Judge Win 89%–100%** |
 
-### 2. Validasi Skala Penuh 100% (`551.349` Expanded Tier-2 Corpus)
+### 2. Validasi Skala Penuh 100% — Seluruh 6 Benchmark (`9.280` Soal, `551.349` Expanded Tier-2 Corpus)
 
-| Benchmark Full Split | Naive RAG | LightRAG | MedGraphRAG | **MedLight `v1.5.0` (Ours)** | Efisiensi vs MedGraphRAG |
+| Benchmark Full Split | Naive RAG | LightRAG | MedGraphRAG | **MedLight `v1.5.0` (Ours)** | Efisiensi & Signifikansi vs MedGraphRAG |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **MedQA Full** *(N=1.273)* | 75,02% *(Cit 0%)* | 76,98% *(Cit 0%)* | 73,76% *(Cit 33,2%)* | **76,36%** *(Cit **86,2%** ★)* | **−36,0% tok, 2,27× cepat** |
-| **PubMedQA Full** *(N=1.000)* | 52,90% | 70,10% | 69,30% *(Cit 41,8%)* | **67,60%** *(Cit **99,4%** ★)* | **−49,8% tok, 1,85× cepat** |
-| **MMLU-Med Full** *(N=1.089)* | 84,66% *(Cit 0%)* | 88,71% *(Cit 0%)* | 86,87% *(Cit 24,4%)* | **85,95%** *(Cit **92,5%** ★)* | **−25,1% tok, 1,95× cepat** |
+| **MedQA Full** *(N=1.273)* | 75,02% *(Cit 0%)* | 76,98% *(Cit 0%)* | 73,76% *(Cit 33,2%)* | **76,36%** *(Cit **86,2%** ★)* | **−36,0% tok, 2,27× cepat** *(McNemar $p=0{,}033^*$)* |
+| **PubMedQA Full** *(N=1.000)* | 52,90% *(Cit 66,6%)* | 70,10% *(Cit 98,9%)* | 69,30% *(Cit 41,8%)* | **67,60%** *(Cit **99,4%** ★)* | **−49,8% tok, 1,85× cepat** *(vs Naive $p<10^{-19}$)* |
+| **MMLU-Med Full** *(N=1.089)* | 84,66% *(Cit 0%)* | 88,71% *(Cit 0%)* | 86,87% *(Cit 24,4%)* | **85,95%** *(Cit **92,5%** ★)* | **−25,1% tok, 1,95× cepat** *(setara, $p=0{,}41$)* |
+| **HealthFC Full** *(N=1.235)* | 47,94% *(Cit 69,4%)* | 60,00% *(Cit 95,1%)* | 45,59% *(Cit 80,6%)* | **59,68%** *(Cit **96,0%** ★)* | **−57,0% tok, 2,55× cepat** *(**+14,1 pp**, $p<10^{-16}$)* |
+| **MedMCQA Full** *(N=4.183)* | 62,16% *(Cit 0%)* | 65,69% *(Cit 0%)* | 67,08% *(Cit 17,6%)* | **65,26%** *(Cit **93,4%** ★)* | **−20,5% tok, 1,82× cepat** *(vs Naive $p<10^{-5}$)* |
+| **BioASQ Long-Form** *(N=500)* | Cit 87,8% | Cit 100,0% | Cit 86,2% | **Cit 100,0% ★** | **−44,0% tok, konstan 2,00 LLM calls** |
+| **Rata-rata Makro** *(9.280 soal)* | **64,54%** *(Cit 37,3%)* | **72,30%** *(Cit 49,0%)* | **68,52%** *(Cit 47,3%)* | **70,97%** *(Cit **94,6%** ★)* | **+47,3 pp sitasi, 2,00 vs 4,00 calls** |
 
-### 3. Studi Ablasi 7 Komponen (Akurasi & Presisi Sitasi)
+> Rincian audit uji signifikansi eksak McNemar tersimpan pada [`paper/tables/full_scale_mcnemar_summary.json`](paper/tables/full_scale_mcnemar_summary.json).
+
+### 3. Komparasi Performa GPU: NVIDIA A100-40GB vs Tesla V100-32GB (`FP16` Identik)
+
+| Metrik Benchmark *(PyTorch `2.6.0+cu118`, `Qwen3-8B` FP16)* | **NVIDIA A100-SXM4-40GB** (`a100`) | **Tesla V100-PCIE-32GB** (`mahoni01`) | Rasio A100 / V100 |
+| :--- | :---: | :---: | :---: |
+| **1. Embedding Throughput** (`MedCPT+SapBERT`, 2.048 chunks) | **290,3 chunk/dtk** *(7,05 dtk)* | 99,4 chunk/dtk *(20,60 dtk)* | **2,92× lebih cepat** |
+| **2. Neural Reranker** (`MedCPT-Cross-Encoder`, 1.000 pasang) | **195,1 pasang/dtk** *(102,5 ms/q)* | 130,8 pasang/dtk *(152,9 ms/q)* | **1,49× lebih cepat** |
+| **3. LLM Generation Speed** (`Qwen3-8B` FP16, 20 MedQA) | **27,9 tok/dtk** | 19,9 tok/dtk | **1,40× lebih cepat** |
+| **4. End-to-End MedLight Latency** *(konstan 2 LLM calls)* | **13,39 dtk/kueri** | 19,77 dtk/kueri | **1,48× lebih cepat** |
+| **5. MedQA Accuracy (N=20)** *(verifikasi konsistensi)* | **75,0%** | **75,0%** | **100% konsisten** |
+| **6. Peak VRAM Usage (E2E)** | **17,37 GB** | 19,35 GB | Muat nyaman di V100 & A100 |
+
+### 4. Studi Ablasi 7 Komponen (Akurasi & Presisi Sitasi)
 
 <p align="center">
   <img src="paper/figures/fig2_ablation_study.png" alt="Studi Ablasi 7 Komponen MedLight-GraphRAG" width="880" />
 </p>
 
-### 4. Efisiensi Pembaruan Korpus Inkremental (`0× Rebuild`)
+### 5. Efisiensi Pembaruan Korpus Inkremental (`0× Rebuild`)
 
 <p align="center">
   <img src="paper/figures/fig3_incremental_savings.png" alt="Efisiensi Pembaruan Korpus Inkremental" width="680" />

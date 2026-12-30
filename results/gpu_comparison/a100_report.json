@@ -1,0 +1,36 @@
+{
+  "tag": "a100",
+  "hostname": "a100",
+  "gpu_name": "NVIDIA A100-SXM4-40GB",
+  "vram_total_gb": 39.67,
+  "compute_capability": "8.0",
+  "torch_version": "2.6.0+cu118",
+  "cuda_version": "11.8",
+  "embedding_bench": {
+    "n_chunks": 2048,
+    "elapsed_s": 7.054,
+    "chunks_per_sec": 290.31,
+    "peak_vram_gb": 2.366
+  },
+  "reranker_bench": {
+    "n_queries": 50,
+    "pairs_per_query": 20,
+    "total_pairs": 1000,
+    "elapsed_s": 5.125,
+    "ms_per_query": 102.5,
+    "pairs_per_sec": 195.13,
+    "peak_vram_gb": 1.815
+  },
+  "e2e_bench": {
+    "model": "Qwen/Qwen3-8B",
+    "precision": "float16",
+    "n_medqa": 20,
+    "accuracy": 0.75,
+    "citation_precision": 0.4,
+    "mean_latency_s": 13.389,
+    "mean_total_tokens": 3242.2,
+    "mean_llm_calls": 2.0,
+    "llm_tokens_per_sec": 27.93,
+    "peak_vram_gb": 17.371
+  }
+}
