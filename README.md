@@ -62,10 +62,10 @@ Contoh subgraf klinis multi-hop nyata (**Alzheimer's Disease — `E:C0002395`**)
 | **MMLU-Med Full** *(N=1.089)* | 84,66% *(Cit 0%)* | 88,71% *(Cit 0%)* | 86,87% *(Cit 24,4%)* | **85,95%** *(Cit **92,5%** ★)* | **−25,1% tok, 1,95× cepat** *(setara, $p=0{,}41$)* |
 | **HealthFC Full** *(N=1.235)* | 47,94% *(Cit 69,4%)* | 60,00% *(Cit 95,1%)* | 45,59% *(Cit 80,6%)* | **59,68%** *(Cit **96,0%** ★)* | **−57,0% tok, 2,55× cepat** *(**+14,1 pp**, $p<10^{-16}$)* |
 | **MedMCQA Full** *(N=4.183)* | 62,16% *(Cit 0%)* | 65,69% *(Cit 0%)* | 67,08% *(Cit 17,6%)* | **65,26%** *(Cit **93,4%** ★)* | **−20,5% tok, 1,82× cepat** *(vs Naive $p<10^{-5}$)* |
-| **BioASQ Long-Form** *(N=500)* | Cit 87,8% | Cit 100,0% | Cit 86,2% | **Cit 100,0% ★** | **−44,0% tok, konstan 2,00 LLM calls** |
+| **BioASQ Long-Form** *(N=500)* | Cit 87,8% | Cit 100,0% | Cit 86,2% | **Cit 100,0% ★** | **−44,0% tok • Judge Win 88,2% vs MedGraphRAG** |
 | **Rata-rata Makro** *(9.280 soal)* | **64,54%** *(Cit 37,3%)* | **72,30%** *(Cit 49,0%)* | **68,52%** *(Cit 47,3%)* | **70,97%** *(Cit **94,6%** ★)* | **+47,3 pp sitasi, 2,00 vs 4,00 calls** |
 
-> Rincian audit uji signifikansi eksak McNemar tersimpan pada [`paper/tables/full_scale_mcnemar_summary.json`](paper/tables/full_scale_mcnemar_summary.json).
+> **Evaluasi *Position-Debiased LLM-as-a-Judge* BioASQ Skala Penuh (`N = 500`, 1.500 penilaian berpasangan):** MedLight-GraphRAG unggul di seluruh 4 dimensi klinis terhadap seluruh baseline — menang **93,4% vs 5,8%** atas Naive RAG *(Safety 4,99 vs 4,61)*, menang **88,2% vs 5,0%** atas MedGraphRAG *(Accuracy 4,96 vs 3,82; Comprehensiveness 4,93 vs 3,27; Safety 4,99 vs 4,76)*, serta unggul **48,4% vs 43,6%** *(8,0% seri)* atas LightRAG Vanilla. Rincian lengkap tersimpan di [`results/runs/bioasq_judge_500_t2exp_summary.json`](results/runs/bioasq_judge_500_t2exp_summary.json) dan uji eksak McNemar pada [`paper/tables/full_scale_mcnemar_summary.json`](paper/tables/full_scale_mcnemar_summary.json).
 
 ### 3. Komparasi Performa GPU: NVIDIA A100-40GB vs Tesla V100-32GB (`FP16` Identik)
 
