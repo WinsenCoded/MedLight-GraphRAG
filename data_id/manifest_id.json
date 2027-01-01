@@ -1,0 +1,7 @@
+{
+  "global_mmlu_med_id_questions": 1089,
+  "alodokter_longform_eval_questions": 200,
+  "alodokter_doctor_corpus_docs": 20000,
+  "ncd_indonesian_corpus_docs": 200,
+  "pnpk_ppk_seed_docs": 7
+}

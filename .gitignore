@@ -25,6 +25,9 @@ run/
 data/raw/
 data/processed/
 data/cache/
+data_id/cache/
+data_id/corpora/
+data_id/benchmarks/
 *.sqlite
 *.db
 *.faiss

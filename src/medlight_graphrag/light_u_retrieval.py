@@ -18,7 +18,7 @@ from typing import Literal
 
 import networkx as nx
 
-from medlight_graphrag.embeddings import BaseReranker, LexicalFallbackReranker
+from medlight_graphrag.embeddings import BaseReranker, LexicalFallbackReranker, MultilingualClinicalReranker
 from medlight_graphrag.language import (
     LanguageMode,
     ResolvedLanguage,
@@ -130,8 +130,12 @@ class LightURetrieval:
         ppr_alpha: float = 0.85,
         token_budget: int = 3000,
         language: LanguageMode = "en",
+        global_tier2_graph: LightTripleGraph | None = None,
+        local_tier2_priority_bonus: float = 0.06,
     ) -> None:
         self.tg = triple_graph
+        self.global_tier2_graph = global_tier2_graph
+        self.local_tier2_priority_bonus = local_tier2_priority_bonus
         self.reranker = reranker or LexicalFallbackReranker(telemetry=triple_graph.telemetry)
         self.enable_reranker = enable_reranker
         self.enable_relevance_gating = enable_relevance_gating
@@ -410,34 +414,78 @@ class LightURetrieval:
                         )
                         seen_ids.add(t2_key)
 
-        # Direct Tier-2 Textbook retrieval via Hybrid Dense + BM25 RRF using BOTH full & UMLS-expanded queries
+        # Direct Tier-2 Textbook retrieval via Hybrid Dense + BM25 RRF
+        # When operating in Indonesian mode with a native Indonesian Tier-2 index, query it with the
+        # native Indonesian query + bilingual keywords (and apply a gentle local guideline priority bonus).
         if self.tg.enable_tier2_textbooks and len(self.tg.tier2_index) > 0:
-            t2_queries: list[tuple[Any, str]] = [(q_full_vec, f"{low_text} {retrieval_query[:400]}")]
-            if umls_expansion_terms or dual_kw.high_level_keywords:
-                bridge_str = " ".join(sorted(umls_bridge_targets)[:4])
-                expanded_q = f"{'; '.join(umls_expansion_terms)} {'; '.join(dual_kw.high_level_keywords)} {bridge_str} {retrieval_query[:260]}"
-                t2_queries.append((self.tg.embedder.encode_queries([expanded_q], phase="query_embed")[0], expanded_q))
+            is_native_id_t2 = resolved_lang == "id" and self.tg.tier2_index.language in ("id", "auto")
+            if is_native_id_t2:
+                native_t2_q = f"{native_kw_text} {query[:400]}".strip()
+                native_t2_vec = self.tg.embedder.encode_queries([native_t2_q], phase="query_embed")[0]
+                t2_queries: list[tuple[Any, str]] = [
+                    (native_t2_vec, native_t2_q),
+                    (q_full_vec, f"{low_text} {retrieval_query[:300]}"),
+                ]
+            else:
+                t2_queries = [(q_full_vec, f"{low_text} {retrieval_query[:400]}")]
+                if umls_expansion_terms or dual_kw.high_level_keywords:
+                    bridge_str = " ".join(sorted(umls_bridge_targets)[:4])
+                    expanded_q = f"{'; '.join(umls_expansion_terms)} {'; '.join(dual_kw.high_level_keywords)} {bridge_str} {retrieval_query[:260]}"
+                    t2_queries.append((self.tg.embedder.encode_queries([expanded_q], phase="query_embed")[0], expanded_q))
             for qv, qtxt in t2_queries:
                 for t2_cid, sim in self.tg.tier2_index.search(qv, top_k=5, query_text=qtxt):
                     t2_key = f"T2:{t2_cid}"
                     if t2_key not in seen_ids and t2_cid in self.tg.chunks:
                         t2_chunk = self.tg.chunks[t2_cid]
-                        t2_text = f"Textbook ({t2_chunk.source_doc} — {t2_chunk.section_header}): {t2_chunk.text[:1000]}"
+                        t2_prefix = "Pedoman/Referensi ID" if is_native_id_t2 else "Textbook"
+                        t2_text = f"{t2_prefix} ({t2_chunk.source_doc} — {t2_chunk.section_header}): {t2_chunk.text[:1000]}"
                         # Deterministic Tier-3 -> Tier-2 UMLS Multi-Hop Bridge bonus (0 LLM tokens)
                         t2_lower = t2_chunk.text.lower()
                         bridge_hits = sum(1 for bt in umls_bridge_targets if bt in t2_lower)
                         bridge_bonus = min(0.12, 0.04 * bridge_hits)
+                        local_bonus = self.local_tier2_priority_bonus if (is_native_id_t2 and self.global_tier2_graph is not None) else 0.0
                         candidates.append(
                             EvidenceItem(
                                 citation_id=t2_key,
                                 tier=2,
                                 level="high",
                                 content=t2_text,
-                                score=float(sim + bridge_bonus),
+                                score=float(sim + bridge_bonus + local_bonus),
                                 token_count=count_tokens(t2_text) + 8,
                             )
                         )
                         seen_ids.add(t2_key)
+
+        # Dual-Tier2 Bilingual Retrieval (0 extra LLM calls!):
+        # Combine Primary Indonesian Tier-2 (PNPK/FORNAS/Alodokter) with Global 551K English Tier-2
+        # using Call-1's English clinical bridge query + UMLS expansion terms.
+        if (
+            self.global_tier2_graph is not None
+            and self.global_tier2_graph.enable_tier2_textbooks
+            and len(self.global_tier2_graph.tier2_index) > 0
+        ):
+            g_bridge = " ".join(sorted(umls_bridge_targets)[:4])
+            g_query = f"{'; '.join(umls_expansion_terms)} {low_text} {retrieval_query[:320]} {g_bridge}".strip()
+            g_vec = self.global_tier2_graph.embedder.encode_queries([g_query], phase="query_embed")[0]
+            for g_cid, sim in self.global_tier2_graph.tier2_index.search(g_vec, top_k=5, query_text=g_query):
+                g_key = f"T2:{g_cid}"
+                if g_key not in seen_ids and g_cid in self.global_tier2_graph.chunks:
+                    g_chunk = self.global_tier2_graph.chunks[g_cid]
+                    g_text = f"Global Textbook ({g_chunk.source_doc} — {g_chunk.section_header}): {g_chunk.text[:900]}"
+                    g_lower = g_chunk.text.lower()
+                    bridge_hits = sum(1 for bt in umls_bridge_targets if bt in g_lower)
+                    bridge_bonus = min(0.12, 0.04 * bridge_hits)
+                    candidates.append(
+                        EvidenceItem(
+                            citation_id=g_key,
+                            tier=2,
+                            level="high",
+                            content=g_text,
+                            score=float(sim + bridge_bonus),
+                            token_count=count_tokens(g_text) + 8,
+                        )
+                    )
+                    seen_ids.add(g_key)
 
         # --------------------------------------------------------------
         # HPC NEURAL CROSS-ENCODER RERANKING (0 LLM Calls)
@@ -450,7 +498,11 @@ class LightURetrieval:
         if self.enable_reranker and candidates:
             import math
 
-            rerank_scores = self.reranker.score_pairs(retrieval_query, [c.content for c in candidates], phase="query_rerank")
+            # Native multilingual reranker (bge-reranker-v2-m3) scores directly against the user's
+            # Indonesian query across BOTH Indonesian & English passages; English-only MedCPT scores
+            # against the Call-1 English clinical bridge query.
+            rerank_q = query if (resolved_lang == "id" and isinstance(self.reranker, MultilingualClinicalReranker)) else retrieval_query
+            rerank_scores = self.reranker.score_pairs(rerank_q, [c.content for c in candidates], phase="query_rerank")
             for cand, r_score in zip(candidates, rerank_scores):
                 # MedCPT-Cross-Encoder outputs raw logits; map smoothly into (0, 1) via sigmoid
                 sig_r = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, float(r_score)))))

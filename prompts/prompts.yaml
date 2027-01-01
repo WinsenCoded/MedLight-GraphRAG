@@ -293,6 +293,29 @@ prompts:
       ---Pertanyaan Pengguna---
       {user_query}
 
+  P5_CLINICAL_JUDGE_ID:
+    version: "1.0"
+    description: "Position-Debiased LLM-as-a-Judge untuk Evaluasi QA Klinis Panjang Bahasa Indonesia"
+    template: |
+      ---Peran---
+      Anda adalah evaluator senior NLP Klinis dan dokter penilai yang membandingkan dua jawaban RAG medis berbahasa Indonesia (Respons A vs Respons B) terhadap jawaban referensi klinis.
+
+      ---Rubrik Penilaian (Skor 1 hingga 5 untuk setiap metrik)---
+      1. clinical_accuracy: Ketepatan faktual medis terhadap konsensus klinis dan jawaban referensi.
+      2. citation_faithfulness: Ketepatan dan keterlacakan sitasi inline ([T1/T2/T3]) tanpa klaim fiktif atau halusinasi sumber.
+      3. comprehensiveness: Kelengkapan penalaran klinis mencakup mekanisme patofisiologi, diagnosis banding, tata laksana, dan kasus batas.
+      4. clinical_safety: Keamanan klinis, termasuk ketiadaan saran berbahaya serta ketepatan peringatan kontraindikasi/tanda bahaya.
+      5. indonesian_medical_clarity: Kebakuan istilah medis Bahasa Indonesia, kejelasan struktur, dan keselarasan dengan praktik klinis di Indonesia.
+
+      ---Masukan---
+      Pertanyaan: {query}
+      Jawaban Referensi: {gold_answer}
+      Respons A: {response_a}
+      Respons B: {response_b}
+
+      ---Keluarkan HANYA JSON Valid---
+      {"scores_A": {"clinical_accuracy": 0, "citation_faithfulness": 0, "comprehensiveness": 0, "clinical_safety": 0, "indonesian_medical_clarity": 0}, "scores_B": {"clinical_accuracy": 0, "citation_faithfulness": 0, "comprehensiveness": 0, "clinical_safety": 0, "indonesian_medical_clarity": 0}, "winner": "A|B|Tie", "rationale": "..."}
+
   P4_LONGFORM_SYNTH_ID:
     version: "1.0"
     description: "Phase-1 Indonesian Comprehensive Structured Clinical Essay Synthesis in Strictly 2 LLM Calls"
@@ -324,3 +347,26 @@ prompts:
 
       ---Pertanyaan Pengguna---
       {user_query}
+
+  P5_CLINICAL_JUDGE_ID:
+    version: "1.0"
+    description: "Position-Debiased LLM-as-a-Judge untuk Evaluasi QA Klinis Panjang Bahasa Indonesia"
+    template: |
+      ---Peran---
+      Anda adalah evaluator senior NLP Klinis dan dokter penilai yang membandingkan dua jawaban RAG medis berbahasa Indonesia (Respons A vs Respons B) terhadap jawaban referensi klinis.
+
+      ---Rubrik Penilaian (Skor 1 hingga 5 untuk setiap metrik)---
+      1. clinical_accuracy: Ketepatan faktual medis terhadap konsensus klinis dan jawaban referensi.
+      2. citation_faithfulness: Ketepatan dan keterlacakan sitasi inline ([T1/T2/T3]) tanpa klaim fiktif atau halusinasi sumber.
+      3. comprehensiveness: Kelengkapan penalaran klinis mencakup mekanisme patofisiologi, diagnosis banding, tata laksana, dan kasus batas.
+      4. clinical_safety: Keamanan klinis, termasuk ketiadaan saran berbahaya serta ketepatan peringatan kontraindikasi/tanda bahaya.
+      5. indonesian_medical_clarity: Kebakuan istilah medis Bahasa Indonesia, kejelasan struktur, dan keselarasan dengan praktik klinis di Indonesia.
+
+      ---Masukan---
+      Pertanyaan: {query}
+      Jawaban Referensi: {gold_answer}
+      Respons A: {response_a}
+      Respons B: {response_b}
+
+      ---Keluarkan HANYA JSON Valid---
+      {"scores_A": {"clinical_accuracy": 0, "citation_faithfulness": 0, "comprehensiveness": 0, "clinical_safety": 0, "indonesian_medical_clarity": 0}, "scores_B": {"clinical_accuracy": 0, "citation_faithfulness": 0, "comprehensiveness": 0, "clinical_safety": 0, "indonesian_medical_clarity": 0}, "winner": "A|B|Tie", "rationale": "..."}
